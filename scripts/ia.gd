@@ -442,8 +442,11 @@ static func rispondi(m, f: int, d: Dictionary) -> Variant:
 				# minaccia di vittoria: un senatore vicino al Consolato a vita in una fazione quasi maggioritaria
 				if S.sen[k].inf >= 19 and (m.voti_f(g) + S.sen[k].inf) * 2 >= (tot + S.sen[k].inf) * .85:
 					v = 40.0 + S.sen[k].inf
-					if S.sen[k].mil >= 4 and pericolo(m) >= 6 and S.sen[k].inf < 24:
+					if S.sen[k].mil >= 4 and pericolo(m) >= 6 and S.sen[k].inf < 24 and not d.get("cfl", false):
 						v = 0.0
+				# davanti al voto per il Console a vita si colpisce sempre il candidato di un'altra fazione
+				if d.get("cfl", false):
+					v = maxf(v, 60.0 + S.sen[k].inf)
 				elif rapporto(m, f, g) < -14 and m.rng.randf() < car.audacia * .25:
 					v = val_sen(m, k)
 				if v > bv: bv = v; best = i
@@ -554,8 +557,18 @@ static func _voto(m, f: int, d: Dictionary) -> int:
 		var mine: int = m.voti_f(f)
 		if d.si > d.no + mine or p.tipo in ["processo", "cfl"]:
 			return vals.find("veto")
-	# comprare voti quando conta molto e il margine è stretto
+	# contro un Console a vita si comprano tutti i voti che servono, contando anche quelli che il candidato porterà
 	S.f[f]._compra = 0
+	if p.tipo == "cfl" and u < 0 and vals.has("no+"):
+		var gc: int = S.sen[p.cand].f
+		var attesi: int = d.si
+		if not S.aula.voti.has(gc):
+			attesi += m.voti_f(gc) + S.sen[p.cand].inf
+		var serve_cfl: int = attesi - d.no - m.voti_f(f) + 1
+		if serve_cfl > 0:
+			S.f[f]._compra = serve_cfl
+			return vals.find("no+")
+	# comprare voti quando conta molto e il margine è stretto
 	if absf(u) > 15 and (vals.has("si+")):
 		var margine: int = d.si - d.no
 		var serve: int = (-margine + 1 - m.voti_f(f)) if u > 0 else (margine + 1 - m.voti_f(f))
@@ -578,11 +591,6 @@ static func _affari(m, f: int, d: Dictionary) -> int:
 				return i
 		return -1
 	var tribuno: bool = d.q == "tribuno_proposta"
-	if S.ribelle != "":
-		var i: int = trova.call(func(v): return v[0] == "guerra" and v[2] == "ribelle" and m.S.sen[v[1]].uff != "console_roma")
-		if i < 0:
-			i = trova.call(func(v): return v[0] == "guerra" and v[2] == "ribelle")
-		if i >= 0 and S.sen[S.ribelle].f != f: return i
 	# 1. il piano di guerra: prima si arruola quello che serve, poi partono i comandanti (chi presiede per ultimo)
 	var pi: Dictionary = piano(m)
 	if int(pi.leg) + int(pi.flo) > 0 and not S.aula.get("piano_arruolato", false):
@@ -591,8 +599,9 @@ static func _affari(m, f: int, d: Dictionary) -> int:
 			S.aula.piano_arruolato = true
 			return i
 	var pres: String = m.senato_obj.pres()
+	var amico_ribelle: bool = S.ribelle != "" and S.sen[S.ribelle].f == f
 	for a in pi.attacchi:
-		if a.k == pres:
+		if a.k == pres or (a.c == "ribelle" and amico_ribelle):
 			continue
 		var i: int = trova.call(func(v): return v[0] == "guerra" and v[1] == a.k and v[2] == a.c)
 		if i >= 0: return i
@@ -626,7 +635,7 @@ static func _affari(m, f: int, d: Dictionary) -> int:
 		return trova.call(func(v): return v[0] == "pergamo")
 	# 7. ultimo: parte chi presiede (chiude il Senato)
 	for a in pi.attacchi:
-		if a.k != pres:
+		if a.k != pres or (a.c == "ribelle" and amico_ribelle):
 			continue
 		var i: int = trova.call(func(v): return v[0] == "guerra" and v[1] == a.k and v[2] == a.c)
 		if i >= 0: return i
@@ -665,6 +674,22 @@ static func piano(m) -> Dictionary:
 	var compra_l := 0
 	var compra_f := 0
 	var rimandate := []
+	# un ribelle che marcia su Roma viene prima di tutto: se nessuno lo affronta vince la partita
+	if S.ribelle != "" and not cmd.is_empty() and not m.vivi().any(func(k): return S.sen[k].cmd == "ribelle"):
+		var kr: String = cmd[0]
+		for x in cmd:
+			if S.sen[x].f != S.sen[S.ribelle].f:
+				kr = x
+				break
+		var fb: Dictionary = fabbisogno(m, "ribelle", m.mil_comandante(kr), 4)
+		var dl: int = maxi(0, fb.leg - leg)
+		if not S.noreclute:
+			dl = mini(dl, maxi(0, (S.tesoro - 10) / (cu + 2)))
+		attacchi.append({"c": "ribelle", "k": kr, "leg": mini(fb.leg, leg + dl), "flo": 0})
+		compra_l += dl if not S.noreclute else 0
+		budget -= dl * (cu + 2)
+		leg = maxi(0, leg + dl - fb.leg)
+		cmd.erase(kr)
 	for c in guerre:
 		if cmd.is_empty():
 			rimandate.append(c)
@@ -741,6 +766,12 @@ static func comandanti_liberi(m) -> Array:
 	return L
 ## legioni e flotte per battere una guerra con un dato margine (forza + MIL fino al numero di unità)
 static func fabbisogno(m, c: String, mil: int, margine: int) -> Dictionary:
+	if c == "ribelle":
+		var nem: int = m.senato_obj._forza_ribelle()
+		var lr := 0
+		while lr + mini(mil, lr) - nem < margine and lr < 40:
+			lr += 1
+		return {"leg": lr, "flo": 0}
 	var mare: int = m.forza_mare(c)
 	var fl: int = m.appoggio(c)
 	if mare > 0:
@@ -829,6 +860,9 @@ static func redistribuisci(m, f: int) -> void:
 		tot += S.sen[k].tes
 	# metà circa in cassa (difende dalle persuasioni), il resto ai senatori a Roma che spendono
 	var cassa: int = int(tot * (.35 + car.prudenza * .3))
+	# se un altro si avvicina al Consolato a vita servono talenti personali a Roma per comprare voti contro
+	if m.vivi().any(func(k): return S.sen[k].f != f and S.sen[k].f >= 0 and S.sen[k].inf >= 18):
+		cassa = int(tot * .15)
 	var resto: int = tot - cassa
 	var nuovo := {}
 	for k in L:

@@ -909,7 +909,7 @@ func assassinii(solo := "") -> void:
 			o.append({"t": "Assassina %s" % m.nome(k), "d": "%s · INF %d · POP %d" % [m.nome_f(g), S.sen[k].inf, S.sen[k].pop], "c": S.sen[k].carta, "v": [k], "sen": k})
 		if o.size() == 1:
 			continue
-		var v: Array = await m.scegli(f, "assassinio", "Un assassinio?", "Puoi tentare un solo assassinio per turno. 1d6 (+1 per ogni carta Assassino): 5 o più ucciso, 3-4 niente, 2 o meno l'assassino è preso, ucciso, e il tuo capo rischia un processo.", o)
+		var v: Array = await m.scegli(f, "assassinio", "Un assassinio?", "Puoi tentare un solo assassinio per turno. 1d6 (+1 per ogni carta Assassino): 5 o più ucciso, 3-4 niente, 2 o meno l'assassino è preso, ucciso, e il tuo capo rischia un processo.", o, {"cfl": solo != ""})
 		if v.is_empty():
 			continue
 		var tgt: String = v[0]

@@ -107,6 +107,8 @@ static func rivolta(m, p: String, uccidi: bool) -> void:
 
 # ---------------------------------------------------------------- tasse locali e forze provinciali
 static func tasse_locali(m) -> void:
+	await _tasse_locali(m)
+static func _tasse_locali(m) -> void:
 	var S: Dictionary = m.S
 	var riassunto := []
 	for p in S.prov.keys():
@@ -118,6 +120,17 @@ static func tasse_locali(m) -> void:
 		var e: int = eserciti(m, p)
 		var f: int = flotte(m, p)
 		var fatte := 0
+		var gf: int = S.sen[pr.gov].f
+		var posto_e: int = maxi(0, int(dt[3]) - e)
+		var posto_f: int = maxi(0, int(dt[4]) - f)
+		if gf >= 0 and posto_e > 0 and posto_f > 0 and n > 0:
+			# il governatore di una fazione sceglie quanti eserciti; il resto in flotte
+			var ne: int = await m.numero(gf, "prov_eserciti", "Forze della %s" % m.C[p].n, "Le tasse locali pagano %d unità: quanti eserciti? Le altre saranno flotte (eserciti %d/%d, flotte %d/%d)." % [mini(n, posto_e + posto_f), e, int(dt[3]), f, int(dt[4])], maxi(0, mini(n, posto_e + posto_f) - posto_f), mini(n, posto_e), {"prov": p})
+			var nf: int = mini(posto_f, mini(n, posto_e + posto_f) - ne)
+			e += ne
+			f += nf
+			fatte = ne + nf
+			n = 0
 		while n > 0 and (e < int(dt[3]) or f < int(dt[4])):
 			# eserciti e flotte in parti uguali, gli eserciti per primi
 			if e < int(dt[3]) and (e <= f or f >= int(dt[4])):
@@ -161,6 +174,24 @@ static func _battaglia(m, p: String, c: String, combattute: Dictionary) -> void:
 	if mare > 0 and int(dt[1]) + flotte(m, p) == 0:
 		m.nota("La %s non ha flotte per difendersi dalla %s" % [m.C[p].n, m.C[c].n], "battaglia")
 		await _sconfitta(m, p, c, gv)
+		return
+	if mare > 0 and not S.guerre[c].vn:
+		# prima la battaglia navale: flotte della provincia + forza navale stampata + MIL del governatore
+		var fn: int = int(dt[1]) + flotte(m, p) + (S.sen[gv].mil if gv != "" else 0)
+		var dn: Array = m.dadi(3)
+		S.dado = dn
+		var tn: int = dn[0] + dn[1] + dn[2] + fn - mare - m.presagi()
+		var en: String = m.CRT[clampi(tn, 3, 18)][0]
+		m.nota("Battaglia navale della %s contro la %s: forza %d contro %d = %d: %s" % [m.C[p].n, m.C[c].n, fn, mare, tn, {"S": "SCONFITTA", "P": "PAREGGIO", "V": "VITTORIA"}[en]], "battaglia")
+		var pn: int = int(m.CRT[clampi(tn, 3, 18)][2]) if en != "V" else 0
+		S.prov[p].flot = maxi(0, flotte(m, p) - pn)
+		if en == "S":
+			await _sconfitta(m, p, c, gv)
+			return
+		if en == "V":
+			S.guerre[c].vn = true
+			combattute[c] = true
+			m.nota("Vittoria navale della provincia: la guerra è combattuta per quest'anno")
 		return
 	var d: Array = m.dadi(3)
 	S.dado = d

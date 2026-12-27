@@ -285,6 +285,10 @@ static func vinci_guerra(m, cid: String, k: String) -> void:
 # ---------------------------------------------------------------- Rivoluzione: deporre il comando o ribellarsi
 static func dichiarazioni(m) -> void:
 	var S: Dictionary = m.S
+	if m.avanzate() and S.ribelle == "":
+		await governatori_ribelli(m)
+		if S.ribelle != "":
+			return
 	for f in m.giro():
 		for k in m.vivi(f):
 			var s: Dictionary = S.sen[k]
@@ -315,6 +319,47 @@ static func dichiarazioni(m) -> void:
 				s.erase("vinto")
 				if nl > 0:
 					m.nota("%s depone il comando e torna a Roma" % s.n)
+
+## 2.03: un governatore può ribellarsi con la guarnigione e le forze della sua provincia
+static func governatori_ribelli(m) -> void:
+	var S: Dictionary = m.S
+	if S.turno < 2:
+		return
+	for f in m.giro():
+		var o := [{"t": "Nessuna rivolta", "v": ""}]
+		for p in S.prov:
+			var gv: String = S.prov[p].gov
+			if gv == "" or S.sen[gv].f != f or S.sen[gv].rib:
+				continue
+			var fz: int = Province.forza(m, p) + Province.flotte(m, p)
+			o.append({"t": "%s si ribella nella %s" % [m.nome(gv), m.C[p].n], "d": "guarnigione %d, eserciti %d, flotte %d: forza %d" % [Province.guarnigione(m, p), Province.eserciti(m, p), Province.flotte(m, p), fz], "c": S.sen[gv].carta, "v": p, "sen": gv})
+		if o.size() == 1:
+			continue
+		var p: String = await m.scegli(f, "gov_ribelle", "Un governatore ribelle?", "Un governatore può ribellarsi: prende con sé guarnigione e forze provinciali. Può marciare su Roma (vince se batte il Senato) o restare nella provincia (vince solo se il popolo si ribella o lo Stato fallisce).", o)
+		if p == "":
+			continue
+		var gv: String = S.prov[p].gov
+		var marcia: bool = await m.si_no(f, "gov_marcia", "%s marcia su Roma?" % m.nome(gv), "Marciando lascia la forza della provincia; restando conta anche quella, ma non può vincere sconfiggendo il Senato.", {"sen": gv})
+		for l in S.leg:
+			if l.loc == "p:" + p:
+				l.loc = "r"
+		S.ribelle_eser = Province.eserciti(m, p) + Province.flotte(m, p)
+		S.ribelle_svil = S.prov[p].svil
+		S.ribelle_prov = "" if marcia else p
+		var s: Dictionary = S.sen[gv]
+		S.ribelle = gv
+		s.rib = true
+		s.dove = "ribelle"
+		s.uff = ""
+		s.cav = 0
+		for c in s.conc:
+			S.foro_conc.append(c)
+		s.conc = []
+		S.prov.erase(p)
+		S.foro_prov.erase(p)
+		m.nota("%s si ribella nella %s %s con forza %d!" % [s.n, m.C[p].n, "e marcia su Roma" if marcia else "e resta nella provincia", m.forza_ribelle()], "ribelle")
+		IA.battuta(m, f, "ribelle")
+		return
 
 static func ribellione(m, k: String) -> void:
 	var S: Dictionary = m.S
@@ -354,16 +399,16 @@ static func civile(m) -> void:
 		if S.sen[k].dove == "campo" and S.sen[k].cmd == "ribelle":
 			contro.append(k)
 	if contro.is_empty():
+		if S.get("ribelle_prov", "") != "":
+			m.nota("Nessuno attacca la provincia ribelle di %s" % m.nome(r), "ribelle")
+			return
 		await m.fine_ribelle("Il Senato non manda nessuno contro %s" % m.nome(r))
 		return
 	for k in contro:
 		if S.ribelle == "":
 			return
-		var fr: int = 0
-		for l in S.leg:
-			if l.loc == "r":
-				fr += 2 if l.vet else 1
-		fr += mini(S.sen[r].mil, fr)
+		var fr: int = m.forza_ribelle()
+		S.ribelle_attaccato = true
 		var fs: int = m.forza_attacco(k, false)
 		var d: Array = m.dadi(3)
 		S.dado = d
@@ -375,10 +420,13 @@ static func civile(m) -> void:
 			for l in S.leg:
 				if l.loc == "g:" + k: l.loc = "roma"
 			await m.fine_ribelle("%s sconfigge l'esercito del Senato" % m.nome(r))
+			if S.get("ribelle_prov", "") != "":
+				continue
 			return
 		_perdi(m, "g:" + k, e[1], 0, false)
 		_perdi(m, "r", e[1], 0, false)
-		if e[0] == "V" or m.n_leg("r") == 0:
+		S.ribelle_eser = maxi(0, int(S.get("ribelle_eser", 0)) - int(e[1]))
+		if e[0] == "V" or (m.n_leg("r") == 0 and int(S.get("ribelle_eser", 0)) == 0 and S.get("ribelle_prov", "") == ""):
 			var g: int = (fr + 1) / 2
 			S.sen[k].inf += g
 			S.sen[k].pop = mini(9, S.sen[k].pop + g)

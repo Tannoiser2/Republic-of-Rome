@@ -49,6 +49,14 @@ func _init() -> void:
 	main._regole()
 	await _attesa(8)
 	await _foto("regole3")
+	main._pag = 16
+	main._regole()
+	await _attesa(8)
+	await _foto("regole4")
+	main._pag = 17
+	main._regole()
+	await _attesa(8)
+	await _foto("regole5")
 	quit()
 func _attesa(n: int) -> void:
 	for i in n:

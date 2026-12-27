@@ -393,6 +393,19 @@ func _rinomina_neutrali() -> void:
 					S.sen[k].f = f
 					S.sen[k].dove = "roma"
 					break
+	# il senatore più influente dei Plutocrati è il Console di Roma provvisorio (4.01.2)
+	for f in ordine:
+		if ordine[f] == "Plutocrati" and not m.vivi(f).is_empty():
+			var L: Array = m.vivi(f)
+			L.sort_custom(func(a, b): return S.sen[a].inf > S.sen[b].inf)
+			for k in m.vivi():
+				if S.sen[k].uff == "console_roma":
+					S.sen[k].uff = ""
+					S.sen[k].inf -= 5
+					S.sen[k].exc = false
+			S.sen[L[0]].uff = "console_roma"
+			S.sen[L[0]].exc = true
+			S.sen[L[0]].inf += 5
 func _nuovo_motore() -> Motore:
 	var mm := Motore.new()
 	add_child(mm)

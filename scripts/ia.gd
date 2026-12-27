@@ -87,6 +87,9 @@ static func utilita(m, f: int, p: Dictionary) -> float:
 					# chi si avvicina a 21 Influenza può diventare Console a vita: meglio non aiutarlo
 					u -= minaccia(m, k, 5)
 				u += (S.sen[k].mil - 3) * .5 * bene * .5
+		"pontefice_revoca":
+			var gp: int = S.sen[p.cand].f
+			u += -10.0 if gp == f else peso_rivale(m, f, gp) * 3.0 - 2.0
 		"guarnigione":
 			u += 2.0 if (m.C[p.prov].get("fr", false) or Province.attaccata(m, p.prov)) else -2.0
 			if S.prov.has(p.prov) and S.prov[p.prov].gov != "" and S.sen[S.prov[p.prov].gov].f == f: u += 2
@@ -238,6 +241,11 @@ static func rispondi(m, f: int, d: Dictionary) -> Variant:
 	var o: Array = d.get("o", [])
 	match d.get("q", ""):
 		"capo":
+			if m.solitario() and S.f[f].get("neutrale", "") != "":
+				match S.f[f].neutrale:
+					"Imperiali": return _max_idx(o, func(x): return S.sen[x.v].mil * 10 + S.sen[x.v].inf * .1)
+					"Populisti": return _max_idx(o, func(x): return S.sen[x.v].inf + S.sen[x.v].pop)
+					_: return _max_idx(o, func(x): return S.sen[x.v].inf * 10 + S.sen[x.v].ora * .1)
 			return _max_idx(o, func(x): return val_sen(m, x.v) + m.S.sen[x.v].ora * 2)
 		"carte":
 			for i in o.size():
@@ -262,6 +270,10 @@ static func rispondi(m, f: int, d: Dictionary) -> Variant:
 							return i
 				elif v0 == "abroga_acilia":
 					continue
+				elif v0 == "sciogli":
+					if pericolo(m) < 5: return i
+				elif v0 == "richiama_vet":
+					if pericolo(m) >= 6 and S.sen[o[i].v[1]].tes + S.f[f].tesoro >= 20: return i
 				elif v0 == "guardia":
 					var k: String = o[i].v[2]
 					if m.capo_f(f) == k or S.sen[k].inf >= 12: return i
@@ -276,6 +288,15 @@ static func rispondi(m, f: int, d: Dictionary) -> Variant:
 					var v: float = -S.sen[k].conc.size() * 3 + (2 if S.sen[k].dove == "roma" else 0) + S.sen[k].ora * .3
 					if v > bv: bv = v; best = i
 			return best if best >= 0 else o.size() - 1
+		"spoglie" when S.f[f].get("neutrale", "") != "" and m.solitario():
+			var st: String = S.sen[d.sen].sta
+			if st != "" and m.C[st].get("dote", "") in ["catone", "cicerone"]:
+				return 1
+			match S.f[f].neutrale:
+				"Plutocrati": return 0
+				"Conservatori": return 1
+				"Imperiali": return 0 if m.d6() >= 4 else 1
+				_: return 0 if m.d6() >= 3 else 1
 		"spoglie":
 			var car: Dictionary = S.f[f].carattere
 			var cen: String = m.ufficio("censore")
@@ -327,7 +348,22 @@ static func rispondi(m, f: int, d: Dictionary) -> Variant:
 					if o[i].v[0] == "spremi": return i
 			return best
 		"talenti_cav":
+			if m.solitario() and S.f[f].get("neutrale", "") != "":
+				return mini(d.max, {"Imperiali": 1, "Plutocrati": 2, "Conservatori": 0, "Populisti": 1}.get(S.f[f].neutrale, 1))
 			return mini(d.max, 2 + int(S.f[f].carattere.avidita * 2))
+		"giochi" when m.solitario() and S.f[f].get("neutrale", "") != "":
+			if S.f[f].neutrale == "Conservatori":
+				return o.size() - 1
+			# i giochi più costosi che si può permettere, se i disordini superano la sua Popolarità
+			var mg := o.size() - 1
+			var mc := -1
+			for i in o.size() - 1:
+				var g2: Array = m.GIOCHI[o[i].v[1]]
+				var sk: Dictionary = S.sen[o[i].v[0]]
+				if S.disordini > sk.pop and sk.tes >= g2[1] and g2[1] > mc:
+					mc = g2[1]
+					mg = i
+			return mg
 		"giochi":
 			if S.disordini < 2 or (S.disordini < 3 and m.rng.randf() > .6): return o.size() - 1
 			if S.disordini >= 3:
@@ -376,7 +412,7 @@ static func rispondi(m, f: int, d: Dictionary) -> Variant:
 		"sacerdote":
 			return _max_idx(o, func(x): return -1.0 if x.v == "" else (5.0 if S.sen[x.v].f == f else -peso_rivale(m, f, S.sen[x.v].f)))
 		"avvocato":
-			return _max_idx(o, func(x): return float(S.sen[x.v].ora) + (0.0 if x.v == d.accusato else .5))
+			return _max_idx(o, func(x): return float(S.sen[x.v].ora) + (0.0 if x.v == d.accusato else .5) + (3.0 if S.sen[x.v].f == f else (rapporto(m, S.sen[x.v].f, f) / 3.0 - 3.0)))
 		"promotori_legge":
 			var idx := range(o.size())
 			idx.sort_custom(func(a, b): return S.sen[o[a].v].ora > S.sen[o[b].v].ora)
@@ -505,6 +541,32 @@ static func rispondi(m, f: int, d: Dictionary) -> Variant:
 		"scambio_ok":
 			var val: float = valore_carta(m, f, d.carta)
 			return 0 if val >= float(d.prezzo) * diffidenza(m, f, int(d.da)) and S.f[f].tesoro - int(d.prezzo) >= 5 else 1
+		"spoglia":
+			return 0
+		"gov_ribelle":
+			# solo con una provincia forte, un buon generale e Roma debole
+			var best := 0
+			for i in range(1, o.size()):
+				var pk: String = o[i].v
+				var fz: int = Province.forza(m, pk) + Province.flotte(m, pk)
+				if fz >= 14 and fz > m.forza_leg("roma") + 4 and S.f[f].carattere.audacia > .55 and S.turno >= 4:
+					best = i
+			return best
+		"gov_marcia":
+			return 0 if m.forza_ribelle() > m.forza_leg("roma") + 6 else 1
+		"avvocato_ok":
+			return 0 if S.sen[d.accusato].f == f or rapporto(m, f, S.sen[d.accusato].f) > -2 else 1
+		"prov_eserciti":
+			var pk: String = d.prov
+			var minaccia_mare := false
+			for c in m.attive():
+				if pk in m.C[c].get("attacca", []) and m.forza_mare(c) > 0:
+					minaccia_mare = true
+			return int(d.min) if minaccia_mare else int(d.max)
+		"richiama_vet_n":
+			return int(d.max) if pericolo(m) >= 6 else 0
+		"coalizione":
+			return 0
 		"cleopatra":
 			var gk: int = S.sen[d.sen].f
 			if gk == f: return 1
@@ -932,6 +994,61 @@ static func _quante_flo(m, f: int, d: Dictionary) -> int:
 	return clampi(vuole, d.get("min", 0), d.max)
 
 # ---------------------------------------------------------------- denaro
+## linee guida delle schede ufficiali delle neutrali: le entrate dell'anno si mettono insieme e si dividono così
+static func redistribuisci_neutrale(m, f: int) -> void:
+	var S: Dictionary = m.S
+	var L: Array = m.vivi(f).filter(func(k): return not S.sen[k].rib and not S.sen[k].prig)
+	if L.is_empty():
+		return
+	var monte := 0
+	for k in L:
+		var e: int = mini(int(S.sen[k].get("entr_turno", 0)), S.sen[k].tes)
+		S.sen[k].tes -= e
+		S.sen[k].entr_turno = 0
+		monte += e
+	var capo: String = m.capo_f(f)
+	if capo == "" or not L.has(capo):
+		capo = L[0]
+	match S.f[f].neutrale:
+		"Imperiali":
+			var x: int = mini(m.d6(), monte)
+			S.f[f].tesoro += x
+			S.sen[capo].tes += monte - x
+		"Plutocrati":
+			var q: int = monte / L.size()
+			for k in L:
+				S.sen[k].tes += q
+			S.f[f].tesoro += monte - q * L.size()
+		"Conservatori":
+			S.f[f].tesoro += monte / 2
+			S.sen[capo].tes += monte - monte / 2
+		_:
+			var dati := 0
+			for k in L:
+				if dati < monte:
+					S.sen[k].tes += 1
+					dati += 1
+			if dati < monte:
+				S.f[f].tesoro += 1
+				dati += 1
+			S.sen[capo].tes += monte - dati
+	# contributo: sempre se porta un senatore a 35 Influenza; i Conservatori e gli Imperiali danno allo Stato quanto hanno dato i giocatori
+	for k in L:
+		var s: Dictionary = S.sen[k]
+		for t in [50, 25, 10]:
+			var gain: int = {50: 7, 25: 3, 10: 1}[t]
+			if s.inf < 35 and s.inf + gain >= 35 and s.tes >= t:
+				m.contributo(k, t)
+				break
+	if S.f[f].neutrale in ["Conservatori", "Imperiali"]:
+		var dato: int = int(S.get("contributi_giocatori", 0))
+		var ricco: String = L[0]
+		for k in L:
+			if S.sen[k].tes > S.sen[ricco].tes:
+				ricco = k
+		if dato >= 10 and S.sen[ricco].tes >= dato:
+			m.contributo(ricco, dato)
+
 static func redistribuisci(m, f: int) -> void:
 	var S: Dictionary = m.S
 	var car: Dictionary = S.f[f].carattere

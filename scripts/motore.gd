@@ -194,6 +194,9 @@ func _crea_senatore(cid: String) -> String:
 		"uff": "", "exc": false, "corr": false, "magg": false, "conc": [], "cmd": "", "rib": false, "prig": false, "corrotte": []}
 	return k
 
+## solitario e due giocatori con le regole ufficiali: il Senato della coalizione di governo
+func solitario() -> bool:
+	return S.get("cfg", {}).get("modo", "") == "solo" and S.f.any(func(g): return g.get("neutrale", "") != "")
 func avanzate() -> bool:
 	return bool(S.get("cfg", {}).get("avanzate", false))
 func scenario() -> String:
@@ -591,7 +594,7 @@ func forza_leg(loc: String) -> int:
 func costo_unita() -> int:
 	return 10 + 10 * int(S.carenza)
 func esistenti_leg() -> int:
-	return S.leg.filter(func(l): return l.loc != "pool").size()
+	return S.leg.filter(func(l): return l.loc != "pool" and l.loc != "banca").size()
 func esistenti_flo() -> int:
 	return S.flo.filter(func(l): return l.loc != "pool").size()
 func mil_comandante(k: String) -> int:
@@ -740,10 +743,21 @@ func gioca_carte(f: int, quando: String) -> void:
 				for g in S.f.size():
 					if g != f and not S.f[g].mano.is_empty():
 						o.append({"t": "Traffico di influenze sui %s" % nome_f(g), "d": "Peschi a caso una delle loro %d carte" % S.f[g].mano.size(), "c": cid, "v": ["traffico", cid, g]})
+			elif false:
+				pass
 			elif quando == "rendite" and c.t == "intr" and c.k == "guardia_palese":
 				for k in in_roma(f):
 					if not S.sen[k].get("guardia", false) and S.sen[k].tes >= 1:
 						o.append({"t": "Guardia del corpo palese a %s" % nome(k), "d": "1 talento e 1 Popolarità a turno, -2 agli assassinii contro di lui", "c": cid, "v": ["guardia", cid, k], "sen": k})
+		if avanzate():
+			for k in vivi(f):
+				var sk: Dictionary = S.sen[k]
+				var vet: int = S.leg.filter(func(l): return l.vet and l.fed == k and l.loc == "g:" + k).size()
+				if quando == "rivoluzione" and vet > 0 and int(sk.get("vinto", -1)) == S.turno and not sk.rib:
+					o.append({"t": "%s scioglie %d legioni veterane" % [nome(k), vet], "d": "+1 Oratoria e +1 Influenza ciascuna; si possono richiamare da console o dittatore", "c": sk.carta, "v": ["sciogli", k], "sen": k})
+				var sciolte: int = S.leg.filter(func(l): return l.fed == k and l.loc == "banca").size()
+				if quando == "senato" and sciolte > 0 and sk.uff in ["console_roma", "console_campo", "dittatore"] and sk.dove == "roma":
+					o.append({"t": "%s richiama %d legioni veterane" % [nome(k), sciolte], "d": "10 talenti l'una dal suo tesoro o dalla cassa; -1 Oratoria e -1 Influenza ciascuna", "c": sk.carta, "v": ["richiama_vet", k], "sen": k})
 		if o.is_empty():
 			return
 		o.append({"t": "Basta così", "v": ["fine"]})
@@ -778,6 +792,35 @@ func gioca_carte(f: int, quando: String) -> void:
 					S.f[f].mano.append(x)
 					nota("I %s rubano una carta ai %s con il Traffico di influenze" % [nome_f(f), nome_f(g)], "carta")
 					IA.ricorda(self, g, f, -3)
+			"sciogli":
+				var k: String = v[1]
+				var n := 0
+				for l in S.leg:
+					if l.vet and l.fed == k and l.loc == "g:" + k:
+						l.loc = "banca"
+						n += 1
+				S.sen[k].ora += n
+				S.sen[k].inf += n
+				nota("%s scioglie %d legioni veterane: +%d Oratoria e Influenza" % [nome(k), n, n], "esercito")
+			"richiama_vet":
+				var k: String = v[1]
+				var L: Array = S.leg.filter(func(l): return l.fed == k and l.loc == "banca")
+				var paga: int = await numero(f, "richiama_vet_n", "Quante legioni richiami?", "10 talenti l'una (%s ha %d talenti, la cassa %d)." % [nome(k), S.sen[k].tes, S.f[f].tesoro], 0, L.size(), {"sen": k})
+				var fatte := 0
+				for l in L:
+					if fatte >= paga:
+						break
+					var da_sen: int = mini(10, S.sen[k].tes)
+					if da_sen + S.f[f].tesoro < 10:
+						break
+					S.sen[k].tes -= da_sen
+					S.f[f].tesoro -= 10 - da_sen
+					l.loc = "roma"
+					fatte += 1
+				S.sen[k].ora = maxi(1, S.sen[k].ora - fatte)
+				S.sen[k].inf = maxi(0, S.sen[k].inf - fatte)
+				if fatte > 0:
+					nota("%s richiama %d legioni veterane fedeli a lui" % [nome(k), fatte], "esercito")
 			"guardia":
 				S.f[f].mano.erase(v[1])
 				S.scarti.append(v[1])
@@ -901,6 +944,10 @@ func morte(k: String, motivo: String) -> void:
 	for l in S.leg:
 		if l.fed == k:
 			l.fed = ""
+			if l.loc == "banca":
+				# le legioni sciolte tornano disponibili e perdono l'esperienza
+				l.loc = "pool"
+				l.vet = false
 	var era_capo: bool = f >= 0 and S.f[f].capo == k
 	if s.uff == "magister":
 		pass
@@ -973,6 +1020,7 @@ func fase_mortalita() -> void:
 
 # ================================================================ II. RENDITE
 func fase_rendite() -> void:
+	S.contributi_giocatori = 0
 	if avanzate():
 		await Province.inizio_rendite(self)
 		if S.fine:
@@ -1000,6 +1048,7 @@ func fase_rendite() -> void:
 				if not s.corrotte.has(c):
 					s.corrotte.append(c)
 		s.tes += r
+		s.entr_turno = r
 		entr[s.f] += r
 	var pmk: String = S.get("pontefice", "")
 	if avanzate() and pmk != "" and S.sen.has(pmk) and S.sen[pmk].dove != "morto" and not S.sen[pmk].rib:
@@ -1062,10 +1111,10 @@ func fase_rendite() -> void:
 	if S.eventi.has("pergamo_raccolto"):
 		entrate += maxi(int(S.eventi.pergamo_raccolto), 35) if int(S.eventi.pergamo_raccolto) > 1 else 50
 		S.eventi.erase("pergamo_raccolto")
-	var uscite := 20 * attive().size()
+	var uscite := 20 * attive().size() + (20 if S.get("ribelle_prov", "") != "" and S.ribelle != "" else 0)
 	for a in S.agrarie:
 		uscite += LEGGI_AGRARIE[int(a)].costo
-	var unita: int = S.leg.filter(func(l): return l.loc != "pool" and l.loc != "r").size() + S.flo.filter(func(l): return l.loc != "pool" and l.loc != "r").size()
+	var unita: int = S.leg.filter(func(l): return l.loc != "pool" and l.loc != "r" and l.loc != "banca").size() + S.flo.filter(func(l): return l.loc != "pool" and l.loc != "r").size()
 	uscite += 2 * unita
 	S.prev_rendite = {"entrate": entrate, "uscite": uscite, "guerre": attive().size(), "unita": unita, "tasse": tasse}
 	# manutenzione dei ribelli prima della redistribuzione
@@ -1076,7 +1125,7 @@ func fase_rendite() -> void:
 		await redistribuzione(f, entr[f])
 	S.tesoro += entrate - uscite
 	if avanzate():
-		Province.tasse_locali(self)
+		await Province.tasse_locali(self)
 	S.agrarie = S.agrarie.filter(func(a): return int(a) != 1)
 	nota("Stato: +%d entrate, -%d spese (guerre %d, unità %d). Tesoro %d" % [entrate, uscite, attive().size(), unita, S.tesoro], "tesoro")
 	if S.tesoro < 0:
@@ -1117,6 +1166,9 @@ func _tira(e: Array) -> int:
 
 func redistribuzione(f: int, entrata: int) -> void:
 	var g: Dictionary = S.f[f]
+	if g.ia and solitario() and g.get("neutrale", "") != "":
+		IA.redistribuisci_neutrale(self, f)
+		return
 	if g.ia:
 		IA.redistribuisci(self, f)
 		return
@@ -1143,6 +1195,8 @@ func applica_tesoro(f: int, r: Dictionary) -> void:
 	for k in dona:
 		if L.has(k):
 			contributo(k, int(dona[k]))
+			if not S.f[f].ia:
+				S.contributi_giocatori = maxi(int(S.get("contributi_giocatori", 0)), int(dona[k]))
 func contributo(k: String, t: int) -> void:
 	var s: Dictionary = S.sen[k]
 	t = mini(t, s.tes)
@@ -1163,6 +1217,9 @@ func bancarotta() -> void:
 # ================================================================ IV. POPOLAZIONE
 func fase_popolazione() -> void:
 	var np := guerre(["nonpers"]).size()
+	if S.get("ribelle_prov", "") != "" and S.ribelle != "" and not S.get("ribelle_attaccato", false):
+		np += 1
+	S.ribelle_attaccato = false
 	var sc := siccita()
 	if np + sc > 0:
 		S.disordini += np + sc
@@ -1336,6 +1393,14 @@ func ribellione_fallita() -> void:
 		return
 	S.ribelle = ""
 	nota("La rivolta di %s fallisce" % nome(r), "ribelle")
+	var pr: String = S.get("ribelle_prov", "")
+	S.ribelle_prov = ""
+	S.ribelle_eser = 0
+	if pr != "":
+		foro_obj.crea_provincia(pr)
+		if S.prov.has(pr):
+			S.prov[pr].svil = bool(C[pr].sempre)
+		nota("La provincia %s torna nel Foro, non sviluppata" % C[pr].n, "provincia")
 	for l in S.leg:
 		if l.loc == "r":
 			l.loc = "roma"
@@ -1384,7 +1449,28 @@ func proscrizione() -> void:
 	S.sen[h].tes += x
 	S.proscritti = f
 	nota("Proscrizione: %s elimina i cavalieri e incassa %d talenti" % [nome(h), x], "evento")
+## forza del ribelle: legioni (veterane doppie) e, per un governatore, forze provinciali e forza della provincia se vi resta
+func forza_ribelle() -> int:
+	var r: String = S.ribelle
+	var u := 0
+	var leg := 0
+	for l in S.leg:
+		if l.loc == "r":
+			u += 2 if l.vet else 1
+			leg += 1
+	var e: int = int(S.get("ribelle_eser", 0))
+	u += e if leg > 0 else (e + 1) / 2
+	var p: String = S.get("ribelle_prov", "")
+	if p != "":
+		u += int(C[p].fu[0] if not S.get("ribelle_svil", false) else C[p].fd[0])
+	if r == "" or not S.sen.has(r):
+		return u
+	return u + mini(S.sen[r].mil, u)
 func fine_ribelle(motivo: String) -> void:
+	if S.get("ribelle_prov", "") != "":
+		# un governatore che resta nella sua provincia non vince così (2.03.8)
+		nota(motivo + ": ma il ribelle resta nella sua provincia", "ribelle")
+		return
 	var r: String = S.ribelle
 	fine_partita(S.sen[r].f, motivo + ": %s prende il potere e i %s vincono." % [nome(r), nome_f(S.sen[r].f)])
 func fine_partita(f: int, esito: String) -> void:

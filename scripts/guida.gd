@@ -79,6 +79,14 @@ const TESTI := {
 	"scambio": "Nella Rivoluzione le carte si possono vendere: uno statista di una famiglia che hai un altro, o che solo un'altra fazione può giocare, vale talenti veri per chi lo compra.",
 	"scambio_prezzo": "Chiedi abbastanza da guadagnarci, ma non più di quanto la carta valga per loro: altrimenti rifiutano.",
 	"scambio_ok": "Compra se la carta ti serve davvero: uno statista della tua famiglia, una concessione redditizia, un Tribuno.",
+	"coalizione": "Chi governa si divide cariche, concessioni e province. Restare fuori ti lascia senza spoglie, ma a volte serve per non far crescere un rivale.",
+	"spoglia": "Scegli una spoglia a turno. Le cariche danno Influenza; puoi anche darle a un senatore di un'altra fazione, per esempio per far diventare Censore un rivale minore del capofila.",
+	"assassinio_cfl": "Se riesce fermi il Console a vita; se l'assassino è preso il tuo capo rischia la vita.",
+	"gov_ribelle": "Un governatore ribelle porta con sé guarnigione e forze provinciali. È una scommessa: se perde muore e la provincia torna nel Foro.",
+	"gov_marcia": "Marciando su Roma puoi vincere battendo il Senato. Restando nella provincia sei più forte, ma vinci solo se il popolo si ribella o lo Stato fallisce.",
+	"avvocato_ok": "Fare l'avvocato rende 3 Influenza se l'accusato è assolto e ne costa 3 se è condannato.",
+	"prov_eserciti": "Gli eserciti difendono la provincia sulla terra; le flotte servono contro le guerre con forza navale.",
+	"richiama_vet_n": "Le legioni sciolte tornano in servizio fedeli al loro generale: costano 10 talenti l'una e un punto di Oratoria e di Influenza.",
 	"cleopatra": "Cleopatra con il comandante romano gli dà +3 Militare e 50 talenti, ma lo scandalo gli costa 5 Popolarità. Con l'Egitto rende la guerra più dura: conviene solo per frenare un rivale.",
 	"manilia": "Con la Legge Manilia il comandante vittorioso può portare l'esercito contro un'altra guerra senza chiedere al Senato. Conviene solo se è nettamente più forte del nemico."}
 

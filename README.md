@@ -7,13 +7,13 @@ Versione digitale in italiano di **The Republic of Rome** (Richard Berthold, Don
 ## Cosa c'è
 
 - Le partite lunghe (dall'Antica alla Tarda, dalla Mezzo alla Tarda) e la storia alternativa, come nel regolamento (3.04, 3.05).
-- Regole avanzate attivabili: Pontefice Massimo con i sacerdoti, avvocati nei processi, leggi votate in Senato, guerre provinciali con forze locali e guarnigioni, eventi Incursioni barbariche, Disordini interni e Pretendente.
+- Tutte le regole avanzate, attivabili: Pontefice Massimo con sacerdoti e revoca, avvocati nei processi, leggi votate, guerre provinciali con forze locali e guarnigioni (con battaglia navale), governatori ribelli, scioglimento e richiamo delle legioni veterane, eventi Incursioni barbariche, Disordini interni e Pretendente.
 - Scambio di carte fra fazioni nella Rivoluzione (in cambio di talenti della cassa); Cleopatra VII si tiene in mano e si gioca prima della battaglia contro la Guerra Alessandrina.
 - I tre scenari del regolamento: **Repubblica Antica** (264 a.C.), **Repubblica di Mezzo** (146 a.C.) e **Repubblica Tarda** (88 a.C.), ognuno con il suo mazzo, le famiglie, le legioni, le province iniziali, la tabella degli eventi e la fedeltà delle legioni ai ribelli.
 - Il gioco base completo: Mortalità, Rendite, Foro, Popolazione, Senato (consoli, dittatore, censore, processi, governatori, concessioni, leggi agrarie, eserciti, Console a vita, assassinii), Combattimento e Rivoluzione con la marcia su Roma.
 - Tutte le carte si giocano: leggi (Calpurnia, Acilia, Servilia, Riforme militari, La tradizione si erode, Gabinia, Manilia, Vatinia, Giulia, Plauzia Papiria), intrighi (Tribuno, Assassino, Guardie del corpo, Concussione, Assassinio di un Tribuno, Folla incitata, Traffico di influenze, Seduzione, Ricatto, Proscrizione), lasciti di Pergamo, Bitinia e Tolomeo Apione, Congiura di Catilina.
 - Tutte le carte rifatte **in italiano sulla grafica originale** (senatori, statisti, guerre, capi, concessioni, intrighi, leggi, eventi su entrambi i lati, province non sviluppate e sviluppate).
-- Da 3 a 6 fazioni con la **IA** nei posti vuoti, **solitario e due giocatori** contro le fazioni neutrali (Imperiali, Plutocrati, Conservatori, Populisti).
+- Da 3 a 6 fazioni con la **IA** nei posti vuoti, **solitario e due giocatori** con le regole ufficiali del capitolo IV: le neutrali (Imperiali, Plutocrati, Conservatori, Populisti) seguono le loro schede, il Senato è quello della coalizione di governo con la divisione delle spoglie e il piano militare automatico.
 - **Piano di guerra su più turni**: a ogni Senato le fazioni IA guardano tutte le guerre, decidono quali attaccare subito e con quali forze, quanto arruolare senza rischiare la bancarotta l'anno dopo, e quale guerra preparare per il turno successivo comprando già le unità mancanti. Con tre guerre aperte chiudono prima le più facili.
 - **Trattative**: prima di ogni voto si offrono talenti in cambio di voti, con accordi pubblici (vincolanti) o privati (senza garanzie). Le fazioni IA hanno un carattere (leale, opportunista, vendicativo, prudente, ambizioso, mercante), ricordano favori e tradimenti, tradiscono gli accordi privati quando conviene, cooperano quando Roma è in pericolo e cercano di fermare chi si avvicina al Consolato a vita.
 - **Tavolo sulla TV** con i telefoni via QR code, **partita online**, salvataggio su Firebase all'inizio di ogni fase (si riprende con il codice di 6 lettere).
@@ -26,10 +26,10 @@ Versione digitale in italiano di **The Republic of Rome** (Richard Berthold, Don
 - Lo scambio di carte nella Rivoluzione è una vendita: una carta della mano per talenti della cassa di chi la compra.
 - Dopo dieci coppie di consoli respinte si nomina la coppia più influente; dopo sei proposte respinte per censore o governatore si nomina il primo candidato rimasto.
 - Il grano in tempo di siccità si raddoppia solo se il senatore resta con Popolarità almeno 2.
-- Nel solitario le neutrali usano il Senato normale (con voti e trattative) invece della Coalizione di governo delle schede ufficiali.
+- Nel solitario le decisioni che le schede lasciano al «giocatore dominante» (chi comanda quale guerra, le unità in più) sono automatiche; i Tribuni non si usano nella divisione delle spoglie.
 - Le leggi si promulgano all'inizio del Senato (il regolamento dice «in qualsiasi momento del Senato»).
 - Nelle preparazioni della Mezzo e della Tarda le province iniziali vanno al senatore meno influente di ogni fazione, con una durata a caso fra 1 e 3 turni.
-- Delle regole avanzate non ci sono i governatori ribelli e lo scioglimento delle legioni. Le forze provinciali si armano da sole (eserciti e flotte in parti uguali), e le province battute non fanno la battaglia navale separata. Il Pontefice Massimo non si può revocare con il voto dei due terzi; l'avvocato si sceglie fra i senatori della propria fazione.
+- Governatori ribelli in forma semplificata: niente intercettazioni navali e rinforzi dalle province secondarie, un solo ribelle alla volta, le forze provinciali non costano mantenimento.
 
 ## Com'è fatto
 

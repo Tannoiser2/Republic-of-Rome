@@ -29,6 +29,9 @@ func fase() -> void:
 	if S.aula.pres == "":
 		m.nota("Nessun senatore a Roma: il Senato non si riunisce")
 		return
+	if m.solitario():
+		await Solitario.senato(m, self)
+		return
 	for f in m.giro():
 		await m.gioca_carte(f, "senato")
 	await consoli()
@@ -166,6 +169,8 @@ func vota(p: Dictionary, proponente: int, tribuno := false) -> bool:
 		p.dibattuto = true
 		m.nota("Dibattimento: %s difende contro %s (%d) = %+d voti per l'accusato" % [m.nome(p.avvocato), m.nome(p.accusatore), r, tv], "processo")
 	var ok := si > no
+	if p.tipo == "pontefice_revoca":
+		ok = si * 3 >= (si + no) * 2 and si > 0
 	m.nota("%s: %d sì, %d no" % ["Approvata" if ok else "Respinta", si, no], "esito")
 	S.aula.proposta = null
 	if not ok:
@@ -490,10 +495,13 @@ func processi() -> void:
 		var p := {"tipo": "processo", "t": "%s processo a %s" % ["Grande" if v[0] == "maggiore" else "Piccolo", m.nome(acc)], "accusato": acc, "accusatore": accusatore, "grado": v[0], "extra": {S.sen[acc].f: S.sen[acc].inf}, "firma": "proc|" + acc + v[2]}
 		if m.avanzate():
 			var oa := [{"t": "Si difende da solo", "c": S.sen[acc].carta, "v": acc, "sen": acc}]
-			for x in m.in_roma(S.sen[acc].f):
-				if x != acc and x != cen and x != accusatore:
+			for x in m.in_roma():
+				if x != acc and x != cen and x != accusatore and S.sen[x].f >= 0:
 					oa.append({"t": m.nome(x), "d": "ORA %d contro %d dell'accusatore" % [S.sen[x].ora, S.sen[accusatore].ora], "c": S.sen[x].carta, "v": x, "sen": x})
-			p.avvocato = await m.scegli(S.sen[acc].f, "avvocato", "Chi difende %s?" % m.nome(acc), "L'avvocato tira 2d6 + la sua Oratoria - quella dell'accusatore: da -20 a +20 voti per l'accusato. Se vince guadagna 3 Influenza, se perde ne perde 3.", oa, {"accusato": acc})
+			p.avvocato = await m.scegli(S.sen[acc].f, "avvocato", "Chi difende %s?" % m.nome(acc), "L'avvocato tira 2d6 + la sua Oratoria - quella dell'accusatore: da -20 a +20 voti per l'accusato. Se vince guadagna 3 Influenza, se perde ne perde 3. Un senatore di un'altra fazione deve accettare.", oa, {"accusato": acc})
+			if S.sen[p.avvocato].f != S.sen[acc].f and not await m.si_no(S.sen[p.avvocato].f, "avvocato_ok", "%s difende %s?" % [m.nome(p.avvocato), m.nome(acc)], "Ti chiedono di fare da avvocato in un processo: +3 Influenza se l'accusato è assolto, -3 se è condannato.", {"sen": p.avvocato, "accusato": acc}):
+				m.nota("%s rifiuta di fare da avvocato: %s si difende da solo" % [m.nome(p.avvocato), m.nome(acc)])
+				p.avvocato = acc
 		var colpevole: bool = await vota(p, S.sen[cen].f, true)
 		if m.avanzate() and p.get("dibattuto", false) and S.sen.has(p.avvocato) and p.avvocato != acc:
 			if colpevole:
@@ -682,6 +690,13 @@ func _menu_affari(f: int) -> Array:
 		o.append({"t": "Arruola legioni e flotte", "d": "%d talenti l'una, tesoro %d" % [m.costo_unita(), S.tesoro], "v": ["arruola"]})
 	if m.n_leg("roma") + m.n_flo("roma") > 0 and not S.aula.costruite:
 		o.append({"t": "Congeda legioni o flotte", "d": "risparmi 2 talenti l'una a turno", "v": ["congeda"]})
+	if m.avanzate() and S.get("pontefice", "") != "" and S.sen.has(S.pontefice) and not fatte.has("revoca_pm"):
+		o.append({"t": "Revoca il Pontefice Massimo %s" % m.nome(S.pontefice), "d": "servono i due terzi dei voti; perde 5 Influenza", "c": S.sen[S.pontefice].carta, "v": ["revoca_pm"]})
+	if m.avanzate() and S.ribelle != "" and S.get("ribelle_prov", "") != "":
+		for u in ["console_campo", "dittatore", "console_roma"]:
+			var kc: String = m.ufficio(u)
+			if kc != "" and S.sen[kc].dove == "roma" and not o.any(func(x): return x.v[0] == "guerra" and x.v[1] == kc and x.v[2] == "ribelle"):
+				o.append({"t": "Manda %s contro la provincia ribelle" % m.nome(kc), "d": "forza ribelle %d" % m.forza_ribelle(), "v": ["guerra", kc, "ribelle"], "sen": kc})
 	if m.avanzate():
 		for p in S.prov:
 			if S.prov[p].gov != "" and S.sen[S.prov[p].gov].rib:
@@ -754,6 +769,14 @@ func esegui(v: Array, f: int, tribuno := false) -> bool:
 				S.foro_conc.erase(c)
 				S.sen[k].conc.append(c)
 				m.nota("%s riceve la concessione %s" % [m.nome(k), m.C[c].n], "concessione")
+		"revoca_pm":
+			if await vota({"tipo": "pontefice_revoca", "t": "Revocare il Pontefice Massimo %s" % m.nome(S.pontefice), "cand": S.pontefice, "firma": "revoca_pm"}, f, tribuno):
+				var pm: String = S.pontefice
+				S.pontefice = ""
+				S.sen[pm].inf = maxi(0, S.sen[pm].inf - 5)
+				m.nota("%s non è più Pontefice Massimo (-5 Influenza)" % m.nome(pm), "ufficio")
+			else:
+				fatte["revoca_pm"] = true
 		"guarnigione":
 			var p: String = v[1]
 			var n: int = await m.numero(f, "guarn_leg", "Quante legioni nella %s?" % m.C[p].n, "Le legioni di guarnigione difendono la provincia (raddoppiano gli eserciti locali, +2 contro i barbari) e le paga lo Stato.", 0, m.n_leg("roma"), {"prov": p})
@@ -805,6 +828,14 @@ func arruola(nl: int, nf: int) -> void:
 	var fatte_f := 0
 	for l in S.leg:
 		if l.loc == "pool" and fatte_l < nl and S.tesoro >= c:
+			l.loc = "roma"
+			l.vet = false
+			l.fed = ""
+			S.tesoro -= c
+			fatte_l += 1
+	# finite le legioni disponibili si arruolano quelle sciolte, che perdono esperienza e fedeltà (2.04.3)
+	for l in S.leg:
+		if l.loc == "banca" and fatte_l < nl and S.tesoro >= c:
 			l.loc = "roma"
 			l.vet = false
 			l.fed = ""
@@ -885,6 +916,8 @@ func _manda_in_guerra(k: String, cid: String, f: int, tribuno: bool) -> bool:
 		return true
 	return false
 func _forza_ribelle() -> int:
+	return m.forza_ribelle()
+func _forza_ribelle_vecchia() -> int:
 	var r: String = S.ribelle
 	var u := 0
 	for l in S.leg:

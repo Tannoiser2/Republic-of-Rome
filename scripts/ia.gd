@@ -111,7 +111,8 @@ static func utilita(m, f: int, p: Dictionary) -> float:
 			elif g >= 0: u += m.voti(k) * .6 * peso_rivale(m, f, g) - maxf(0, sp) * .3
 			else: u += 1
 		"arruola":
-			var serve: float = _forze_mancanti(m)
+			var pa: Dictionary = piano(m)
+			var serve: float = maxf(_forze_mancanti(m), float(int(pa.leg) + int(pa.flo)))
 			var scorta: int = 8 + 3 * m.attive().size()
 			if S.tesoro - riserva(m) >= 60 + m.costo_unita() * 3:
 				serve = maxf(serve, scorta - m.forza_leg("roma"))
@@ -396,22 +397,20 @@ static func rispondi(m, f: int, d: Dictionary) -> Variant:
 			return mini(d.max, int(S.f[f].get("_compra", 0)))
 		"affari", "tribuno_proposta":
 			return _affari(m, f, d)
-		"invia_leg", "rinforzo_leg":
+		"invia_leg", "invia_flo":
+			var pp: Dictionary = piano(m)
+			for a in pp.attacchi:
+				if a.k == d.get("sen", "") and a.c == d.get("guerra", ""):
+					return clampi(int(a.leg if d.q == "invia_leg" else a.flo), int(d.get("min", 0)), int(d.max))
+			return _quante_leg(m, f, d) if d.q == "invia_leg" else _quante_flo(m, f, d)
+		"rinforzo_leg":
 			return _quante_leg(m, f, d)
-		"invia_flo", "rinforzo_flo":
+		"rinforzo_flo":
 			return _quante_flo(m, f, d)
 		"arruola_leg":
-			var b := bisogno(m)
-			if m.attive().is_empty(): b.leg = 6
-			b.leg = maxi(b.leg, int(S.aula.get("ia_scorta", 0)))
-			var budget: int = maxi(0, (S.tesoro - riserva(m) - (40 if m.attive().is_empty() else 0)) / m.costo_unita())
-			var x: int = clampi(b.leg - m.forza_leg("roma"), 0, mini(d.max, budget))
-			S.aula.ia_leg = x
-			return x
+			return clampi(int(piano(m).leg), 0, int(d.max))
 		"arruola_flo":
-			var b := bisogno(m)
-			var budget: int = maxi(0, (S.tesoro - riserva(m)) / m.costo_unita() - int(S.aula.get("ia_leg", 0)))
-			return clampi(b.flo - m.n_flo("roma"), 0, mini(d.max, budget))
+			return clampi(int(piano(m).flo), 0, int(d.max))
 		"congeda_leg", "congeda_flo":
 			return 0
 		"promotori":
@@ -579,44 +578,24 @@ static func _affari(m, f: int, d: Dictionary) -> int:
 				return i
 		return -1
 	var tribuno: bool = d.q == "tribuno_proposta"
-	# 1. guerre attive senza comandante: prima il console sul campo / dittatore
-	var urgenti = m.attive().filter(func(c): return not m.vivi().any(func(k): return S.sen[k].cmd == c))
-	urgenti.sort_custom(func(a, b): return _priorita(m, a) > _priorita(m, b))
 	if S.ribelle != "":
 		var i: int = trova.call(func(v): return v[0] == "guerra" and v[2] == "ribelle" and m.S.sen[v[1]].uff != "console_roma")
+		if i < 0:
+			i = trova.call(func(v): return v[0] == "guerra" and v[2] == "ribelle")
 		if i >= 0 and S.sen[S.ribelle].f != f: return i
-	for c in urgenti:
-		var i: int = trova.call(func(v): return v[0] == "guerra" and v[2] == c and m.S.sen[v[1]].uff != "console_roma")
-		if i >= 0 and _vincibile(m, o[i].v[1], c, true): return i
-	# 2. servono più forze? arruola
-	if int(S.aula.get("ia_arruolato", 0)) < 2 and _forze_mancanti(m) >= 1 and S.tesoro - riserva(m) >= m.costo_unita():
+	# 1. il piano di guerra: prima si arruola quello che serve, poi partono i comandanti (chi presiede per ultimo)
+	var pi: Dictionary = piano(m)
+	if int(pi.leg) + int(pi.flo) > 0 and not S.aula.get("piano_arruolato", false):
 		var i: int = trova.call(func(v): return v[0] == "arruola")
 		if i >= 0:
-			S.aula.ia_arruolato = int(S.aula.get("ia_arruolato", 0)) + 1
+			S.aula.piano_arruolato = true
 			return i
-	for c in urgenti:
-		var i: int = trova.call(func(v): return v[0] == "guerra" and v[2] == c and m.S.sen[v[1]].uff != "console_roma")
-		if i >= 0 and _vincibile(m, o[i].v[1], c, false): return i
-	# 2a. con il popolo in subbuglio o troppe guerre anche un attacco alla pari è meglio di una guerra non combattuta
-	if S.disordini >= 5 or m.n_attive() >= 3:
-		for c in urgenti:
-			var i: int = trova.call(func(v): return v[0] == "guerra" and v[2] == c and m.S.sen[v[1]].uff != "console_roma")
-			if i >= 0 and _vincibile(m, o[i].v[1], c, false, 1): return i
-	# 2b. esercito di riserva: con le casse piene si tengono pronte le legioni (il popolo non perdona le guerre non combattute)
-	var scorta: int = 8 + 3 * m.attive().size()
-	if int(S.aula.get("ia_arruolato", 0)) < 2 and m.forza_leg("roma") < scorta and S.tesoro - riserva(m) >= 60 + m.costo_unita() * 3:
-		var i: int = trova.call(func(v): return v[0] == "arruola")
-		if i >= 0:
-			S.aula.ia_arruolato = 2
-			S.aula.ia_scorta = scorta
-			return i
-	# 2c. le guerre inattive che portano siccità si vanno a chiudere se si può
-	if m.siccita() >= 1 or S.disordini >= 4:
-		for c in m.guerre(["inattiva"]):
-			if not m.C[c].sic or not m.guerra_attaccabile(c):
-				continue
-			var i: int = trova.call(func(v): return v[0] == "guerra" and v[2] == c and m.S.sen[v[1]].uff != "console_roma")
-			if i >= 0 and _vincibile(m, o[i].v[1], c, true): return i
+	var pres: String = m.senato_obj.pres()
+	for a in pi.attacchi:
+		if a.k == pres:
+			continue
+		var i: int = trova.call(func(v): return v[0] == "guerra" and v[1] == a.k and v[2] == a.c)
+		if i >= 0: return i
 	# 3. rinforzi a proconsoli in difficoltà
 	for k in m.vivi():
 		if S.sen[k].dove == "campo" and S.guerre.has(S.sen[k].cmd) and not S.aula.get("ia_rinf", []).has(k):
@@ -645,11 +624,139 @@ static func _affari(m, f: int, d: Dictionary) -> int:
 		if pv.si > pv.no: return icfl
 	if trova.call(func(v): return v[0] == "pergamo") >= 0:
 		return trova.call(func(v): return v[0] == "pergamo")
-	# 7. l'ultima guerra con il console di Roma (chiude il Senato)
-	for c in urgenti:
-		var i: int = trova.call(func(v): return v[0] == "guerra" and v[2] == c)
-		if i >= 0 and _vincibile(m, o[i].v[1], c, false, 0 if (S.disordini >= 5 or m.n_attive() >= 3) else -1): return i
+	# 7. ultimo: parte chi presiede (chiude il Senato)
+	for a in pi.attacchi:
+		if a.k != pres:
+			continue
+		var i: int = trova.call(func(v): return v[0] == "guerra" and v[1] == a.k and v[2] == a.c)
+		if i >= 0: return i
 	return o.size() - 1 if not tribuno else 0
+
+# ================================================================ piano di guerra su più turni
+## Ogni Senato si guarda il quadro intero: quali guerre attaccare subito e con quali forze,
+## quanto arruolare senza rischiare la bancarotta l'anno dopo, e quale guerra preparare per il turno
+## successivo comprando già ora le unità che mancano (le flotte per le guerre puniche, per esempio).
+static func piano(m) -> Dictionary:
+	var S: Dictionary = m.S
+	var chiave := "%d|%d|%d|%d|%d|%s" % [S.turno, S.tesoro, m.forza_leg("roma"), m.n_flo("roma"), m.costo_unita(), ",".join(comandanti_liberi(m))]
+	if S.aula.get("piano_k", "") == chiave:
+		return S.aula.piano
+	var cu: int = m.costo_unita()
+	var leg: int = m.forza_leg("roma")
+	var flo: int = m.n_flo("roma")
+	var unita: int = m.esistenti_leg() + m.esistenti_flo()
+	var entrate: int = 100 + 3 * S.prov.size()
+	var fisse: int = 20 * m.attive().size()
+	for x in S.agrarie:
+		fisse += m.LEGGI_AGRARIE[int(x)].costo
+	# si spende ciò che non serve a pagare il prossimo anno (con le nuove unità comprese)
+	var budget: int = S.tesoro - maxi(0, fisse + 2 * unita - entrate) - 25
+	if S.noreclute:
+		budget = -1
+	var cmd: Array = comandanti_liberi(m)
+	var urgente: bool = S.disordini >= 5 or m.n_attive() >= 3
+	var guerre: Array = m.attive().filter(func(c): return m.guerra_attaccabile(c) and not m.vivi().any(func(k): return S.sen[k].cmd == c))
+	if m.n_attive() >= 3:
+		# con tre guerre aperte la quarta fa crollare Roma: prima si chiudono quelle più facili da vincere
+		guerre.sort_custom(func(a, b): return _facilita(m, a) > _facilita(m, b))
+	else:
+		guerre.sort_custom(func(a, b): return _priorita(m, a) > _priorita(m, b))
+	var attacchi := []
+	var compra_l := 0
+	var compra_f := 0
+	var rimandate := []
+	for c in guerre:
+		if cmd.is_empty():
+			rimandate.append(c)
+			continue
+		# l'ordine conta: il console di Roma può partire solo dopo quello sul campo
+		var k: String = cmd[0]
+		var mil: int = m.mil_comandante(k)
+		var fatto := false
+		for marg in ([7, 5, 3] if urgente else [7, 5]):
+			var fb: Dictionary = fabbisogno(m, c, mil, marg)
+			var dl: int = maxi(0, fb.leg - leg)
+			var df: int = maxi(0, fb.flo - flo)
+			var costo: int = (dl + df) * (cu + 2)
+			if dl + df == 0 or (budget >= 0 and costo <= budget):
+				attacchi.append({"c": c, "k": k, "leg": fb.leg, "flo": fb.flo})
+				leg = maxi(0, leg + dl - fb.leg)
+				flo = maxi(0, flo + df - fb.flo)
+				compra_l += dl
+				compra_f += df
+				budget -= costo
+				unita += dl + df
+				cmd.erase(k)
+				fatto = true
+				break
+		if not fatto:
+			rimandate.append(c)
+	# guerre inattive pericolose (siccità o serie che può raddoppiare): si attaccano solo con forze già pronte e margine largo
+	for c in m.guerre(["inattiva"]):
+		if cmd.is_empty():
+			break
+		if not m.guerra_attaccabile(c) or not (m.C[c].sic or _priorita(m, c) > m.forza_terra(c) + m.forza_mare(c) + 5):
+			continue
+		if m.n_attive() >= 2 or S.tesoro < 150:
+			continue
+		var k: String = cmd[0]
+		var fb: Dictionary = fabbisogno(m, c, m.mil_comandante(k), 7)
+		if fb.leg <= leg and fb.flo <= flo:
+			attacchi.append({"c": c, "k": k, "leg": fb.leg, "flo": fb.flo})
+			leg -= fb.leg
+			flo -= fb.flo
+			cmd.erase(k)
+	# preparazione: la guerra più urgente rimasta senza attacco si prepara per il prossimo turno
+	var prepara := ""
+	if not rimandate.is_empty() and budget > cu:
+		var c: String = rimandate[0]
+		var fb: Dictionary = fabbisogno(m, c, 3, 5)
+		var dl: int = maxi(0, fb.leg - leg)
+		var df: int = maxi(0, fb.flo - flo)
+		var avanzo: int = entrate - (fisse + 20 + 2 * (unita + dl + df))
+		# ha senso solo se fra quest'anno e il prossimo i soldi bastano
+		if (dl + df) * cu <= budget + maxi(0, avanzo):
+			prepara = c
+			var n: int = budget / (cu + 2)
+			var nf: int = mini(df, n)
+			var nl: int = mini(dl, n - nf)
+			compra_f += nf
+			compra_l += nl
+	var p := {"attacchi": attacchi, "leg": compra_l, "flo": compra_f, "prepara": prepara, "rimandate": rimandate}
+	S.aula.piano = p
+	S.aula.piano_k = chiave
+	return p
+static func comandanti_liberi(m) -> Array:
+	var L := []
+	for u in ["dittatore", "console_campo", "console_roma"]:
+		var k: String = m.ufficio(u)
+		if k != "" and m.S.sen[k].dove == "roma" and not L.has(k):
+			L.append(k)
+	# il console di Roma parte solo se il console sul campo non c'è più
+	# fra dittatore e console sul campo va per primo il più capace (il console di Roma resta ultimo)
+	if L.size() >= 2 and m.S.sen[L[0]].uff == "dittatore" and m.S.sen[L[1]].uff == "console_campo" and m.mil_comandante(L[1]) > m.mil_comandante(L[0]):
+		var t: String = L[0]
+		L[0] = L[1]
+		L[1] = t
+	return L
+## legioni e flotte per battere una guerra con un dato margine (forza + MIL fino al numero di unità)
+static func fabbisogno(m, c: String, mil: int, margine: int) -> Dictionary:
+	var mare: int = m.forza_mare(c)
+	var fl: int = m.appoggio(c)
+	if mare > 0:
+		var n := 0
+		while n + mini(mil, n) - mare < margine and n < 30:
+			n += 1
+		fl = maxi(fl, n)
+	var terra: int = m.forza_terra(c)
+	var l := 0
+	while l + mini(mil, l) - terra < margine and l < 40:
+		l += 1
+	return {"leg": l, "flo": fl}
+
+static func _facilita(m, c: String) -> float:
+	var fb: Dictionary = fabbisogno(m, c, 3, 5)
+	return -float(maxi(0, fb.leg - m.forza_leg("roma")) + maxi(0, fb.flo - m.n_flo("roma")) * 1.2) + _priorita(m, c) * .05
 
 static func _priorita(m, c: String) -> float:
 	var S: Dictionary = m.S

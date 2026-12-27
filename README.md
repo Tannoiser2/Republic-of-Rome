@@ -11,6 +11,7 @@ Versione digitale in italiano di **The Republic of Rome** (Richard Berthold, Don
 - Tutte le carte si giocano: leggi (Calpurnia, Acilia, Servilia, Riforme militari, La tradizione si erode, Gabinia, Manilia, Vatinia, Giulia, Plauzia Papiria), intrighi (Tribuno, Assassino, Guardie del corpo, Concussione, Assassinio di un Tribuno, Folla incitata, Traffico di influenze, Seduzione, Ricatto, Proscrizione), lasciti di Pergamo, Bitinia e Tolomeo Apione, Congiura di Catilina.
 - Tutte le carte rifatte **in italiano sulla grafica originale** (senatori, statisti, guerre, capi, concessioni, intrighi, leggi, eventi su entrambi i lati, province non sviluppate e sviluppate).
 - Da 3 a 6 fazioni con la **IA** nei posti vuoti, **solitario e due giocatori** contro le fazioni neutrali (Imperiali, Plutocrati, Conservatori, Populisti).
+- **Piano di guerra su più turni**: a ogni Senato le fazioni IA guardano tutte le guerre, decidono quali attaccare subito e con quali forze, quanto arruolare senza rischiare la bancarotta l'anno dopo, e quale guerra preparare per il turno successivo comprando già le unità mancanti. Con tre guerre aperte chiudono prima le più facili.
 - **Trattative**: prima di ogni voto si offrono talenti in cambio di voti, con accordi pubblici (vincolanti) o privati (senza garanzie). Le fazioni IA hanno un carattere (leale, opportunista, vendicativo, prudente, ambizioso, mercante), ricordano favori e tradimenti, tradiscono gli accordi privati quando conviene, cooperano quando Roma è in pericolo e cercano di fermare chi si avvicina al Consolato a vita.
 - **Tavolo sulla TV** con i telefoni via QR code, **partita online**, salvataggio su Firebase all'inizio di ogni fase (si riprende con il codice di 6 lettere).
 - **Tutorial guidato** (pagine illustrate e una guida accanto a ogni decisione, con la scelta consigliata), **regolamento illustrato** in 17 pagine, pulsante Consiglio.
@@ -41,6 +42,6 @@ Versione digitale in italiano di **The Republic of Rome** (Richard Berthold, Don
 | `web/` | pagina del gioco, telefono, collegamento a Firebase (`roma/`) |
 | `assets/dati/carte.json` | dati delle carte |
 
-Prove: `godot --headless --path . -s tests/partita.gd -- 8 tarda` (partite fra IA; scenario `antica`, `mezzo` o `tarda`), `tests/foto.gd` (fotografie dell'interfaccia). Caratteri: `python3 tools/controlla_glifi.py`. Costruire: `tools/costruisci_web.sh godot`.
+Prove: `godot --headless --path . -s tests/partita.gd -- 8 tarda` (partite fra IA con semi fissi, per confrontare due versioni; scenario `antica`, `mezzo` o `tarda`), `tests/foto.gd` (fotografie dell'interfaccia). Caratteri: `python3 tools/controlla_glifi.py`. Costruire: `tools/costruisci_web.sh godot`.
 
 La pubblicazione parte da Actions, «Pubblica», oppure con un commit che contiene `[pubblica]`.

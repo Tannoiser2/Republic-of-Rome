@@ -11,6 +11,7 @@ func _init() -> void:
 	for i in n:
 		var m := Motore.new()
 		root.add_child(m)
+		m.rng.seed = 7000 + i * 13
 		var nf := 3 + i % 4
 		var gg := []
 		for f in nf:

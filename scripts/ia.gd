@@ -311,7 +311,7 @@ static func rispondi(m, f: int, d: Dictionary) -> Variant:
 			return mini(d.max, 2 + int(S.f[f].carattere.avidita * 2))
 		"giochi":
 			if S.disordini < 2 or (S.disordini < 3 and m.rng.randf() > .6): return o.size() - 1
-			if S.disordini >= 4:
+			if S.disordini >= 3:
 				var mg := o.size() - 1
 				var mv := -1
 				for i in o.size() - 1:
@@ -346,7 +346,7 @@ static func rispondi(m, f: int, d: Dictionary) -> Variant:
 			for i in o.size():
 				if o[i].v == "": continue
 				var k: String = o[i].v
-				var v: float = S.sen[k].mil * 2 + (8 if S.sen[k].f == f else -peso_rivale(m, f, S.sen[k].f) * 3 - minaccia(m, k, 7))
+				var v: float = S.sen[k].mil * 2 + pericolo(m) * .4 + (8 if S.sen[k].f == f else -peso_rivale(m, f, S.sen[k].f) * 3 - minaccia(m, k, 7))
 				if v > bv: bv = v; best = i
 			return best if bv > 4 else 0
 		"dittatore_ok":
@@ -443,6 +443,8 @@ static func rispondi(m, f: int, d: Dictionary) -> Variant:
 				# minaccia di vittoria: un senatore vicino al Consolato a vita in una fazione quasi maggioritaria
 				if S.sen[k].inf >= 19 and (m.voti_f(g) + S.sen[k].inf) * 2 >= (tot + S.sen[k].inf) * .85:
 					v = 40.0 + S.sen[k].inf
+					if S.sen[k].mil >= 4 and pericolo(m) >= 6 and S.sen[k].inf < 24:
+						v = 0.0
 				elif rapporto(m, f, g) < -14 and m.rng.randf() < car.audacia * .25:
 					v = val_sen(m, k)
 				if v > bv: bv = v; best = i
@@ -579,7 +581,7 @@ static func _affari(m, f: int, d: Dictionary) -> int:
 	var tribuno: bool = d.q == "tribuno_proposta"
 	# 1. guerre attive senza comandante: prima il console sul campo / dittatore
 	var urgenti = m.attive().filter(func(c): return not m.vivi().any(func(k): return S.sen[k].cmd == c))
-	urgenti.sort_custom(func(a, b): return m.forza_terra(a) > m.forza_terra(b))
+	urgenti.sort_custom(func(a, b): return _priorita(m, a) > _priorita(m, b))
 	if S.ribelle != "":
 		var i: int = trova.call(func(v): return v[0] == "guerra" and v[2] == "ribelle" and m.S.sen[v[1]].uff != "console_roma")
 		if i >= 0 and S.sen[S.ribelle].f != f: return i
@@ -629,7 +631,7 @@ static func _affari(m, f: int, d: Dictionary) -> int:
 	# 5. legge agraria se il popolo è inquieto
 	var gia_agr: int = S.aula.get("agrarie_tipo", []).size()
 	var scoperte: int = m.attive().filter(func(c): return not m.vivi().any(func(k): return S.sen[k].cmd == c)).size()
-	if S.disordini >= 3 and (gia_agr == 0 or S.disordini >= 7) and (scoperte == 0 or S.disordini >= 6):
+	if S.disordini >= 2 and (gia_agr == 0 or (gia_agr == 1 and S.disordini >= 4) or S.disordini >= 6) and (scoperte == 0 or S.disordini >= 4):
 		for t in ([3, 2, 1] if S.disordini >= 6 else [2, 1, 3]):
 			var costo: int = m.LEGGI_AGRARIE[t].costo * (1 if t == 1 else 3)
 			if S.tesoro < riserva(m) + costo + 30:
@@ -648,6 +650,16 @@ static func _affari(m, f: int, d: Dictionary) -> int:
 		var i: int = trova.call(func(v): return v[0] == "guerra" and v[2] == c)
 		if i >= 0 and _vincibile(m, o[i].v[1], c, false, 0 if (S.disordini >= 5 or m.n_attive() >= 3) else -1): return i
 	return o.size() - 1 if not tribuno else 0
+
+static func _priorita(m, c: String) -> float:
+	var S: Dictionary = m.S
+	var v: float = m.forza_terra(c) + m.forza_mare(c) * .7
+	for x in S.ordine_guerre:
+		if x != c and S.guerre.has(x) and m.C[x].serie == m.C[c].serie:
+			v += 6
+	if m.C[c].sic:
+		v += 3
+	return v
 
 static func _vincibile(m, k: String, c: String, abbondante: bool, margine := -1) -> bool:
 	if c == "ribelle":
@@ -743,7 +755,7 @@ static func redistribuisci(m, f: int) -> void:
 			dona[k] = 50
 			break
 	# con il popolo inquieto il senatore più popolare a Roma riceve i talenti per offrire i giochi
-	if S.disordini >= 3:
+	if S.disordini >= 2:
 		var roma: Array = ord.filter(func(k): return S.sen[k].dove == "roma")
 		if not roma.is_empty():
 			roma.sort_custom(func(a, b): return (10 if S.sen[a].uff == "console_roma" else 0) + int(S.sen[a].pop) > (10 if S.sen[b].uff == "console_roma" else 0) + int(S.sen[b].pop))

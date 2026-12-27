@@ -85,7 +85,20 @@ func ridisegna() -> void:
 	var p: Variant = mia.get("pend")
 	var dec_h := 0.0
 	if p is Dictionary and not tv:
-		dec_h = clampf((H - bh) * .52, 380, 620)
+		# il pannello delle decisioni prende solo lo spazio che serve: il resto va alle guerre e al Foro
+		var aw_est: float = cw - (clampf(cw * .30, 260, 420) + 16 if guida != "" else 0.0)
+		var serve := 150.0
+		match str(p.get("k", "")):
+			"scelta", "multi":
+				var o: Array = p.get("o", [])
+				var carte: bool = o.any(func(x): return x is Dictionary and not str(x.get("c", "")).is_empty())
+				var cols: int = clampi(int(aw_est / 300.0), 1, 4)
+				serve += ceilf(o.size() / float(cols)) * (70.0 if carte else 56.0)
+			"tesoro":
+				serve = 560.0
+			_:
+				serve += 130.0
+		dec_h = clampf(serve + 40.0, 300.0, (H - bh) * .5)
 	_foro(Rect2(cx, bh + 8, cw, H - bh - 62 - dec_h - (8 if dec_h > 0 else 0)))
 	if dec_h > 0:
 		_decisione(Rect2(cx, H - 54 - dec_h, cw, dec_h), p)
@@ -259,21 +272,26 @@ func _foro(r: Rect2) -> void:
 	for l in v.capi_curia:
 		altri.append(["capo", l])
 	var nG: int = maxi(G.size(), 1)
-	var hz := h * .60 if not altri.is_empty() else h - 16
+	# il Foro prende solo una striscia; le guerre tutto il resto
+	var hf: float = clampf(h * .30, 130, 230) if not altri.is_empty() else 70.0
+	var hz: float = h - hf - 12
 	var ch := 0.0
 	var righe := 1
 	for rr in [1, 2, 3]:
 		var per_riga: int = ceili(float(nG) / rr)
-		var c_h: float = (hz - rr * 30) / rr - 6
+		var c_h: float = (hz - 8) / rr - 8
 		var c_w: float = ((w - 20) / maxf(per_riga, 1) - 10) * 501.0 / 700.0
 		var c: float = minf(c_h, c_w)
 		if c > ch:
 			ch = c
 			righe = rr
-	ch = minf(ch, 300)
+	ch = minf(ch, 320)
 	var cw := ch * 700.0 / 501.0
-	var zona_g := righe * (ch + 30) + 8
-	var x := 10.0
+	# le carte si centrano nella loro fascia
+	var per_r: int = ceili(float(nG) / righe)
+	var x0: float = maxf(10.0, (w - per_r * (cw + 10)) / 2.0)
+	var zona_g := righe * (ch + 8) + 8
+	var x := x0
 	var y := 8.0
 	if G.is_empty():
 		var l := UI.titolo("Nessuna guerra in corso: Roma è in pace", 26, UI.ORO2)
@@ -283,22 +301,27 @@ func _foro(r: Rect2) -> void:
 	for e in G:
 		var g: Dictionary = e[0]
 		if x + cw > w - 6:
-			x = 10
-			y += ch + 30
+			x = x0
+			y += ch + 8
 		var c := UI.Carta.new(g.c)
 		c.acceso = g.stato in ["attiva", "nonpers"]
 		c.tocca.connect(func(): lente.emit(g.c, _descr_guerra(g)))
-		UI.metti(q, c, Rect2(x, y + 22, cw, ch))
-		var tag := UI.testo(e[1][1].trim_prefix("Guerre ").capitalize(), 15, e[1][2], UI.font_titoli)
-		UI.metti(q, tag, Rect2(x, y, cw, 22))
-		var forza := "Terra %d" % g.terra + ("  Mare %d" % g.mare if int(g.mare) > 0 else "") + ("  Flotte %d" % g.app if int(g.app) > 0 else "")
-		var fb := UI.pannello(q, Rect2(x, y + 22 + ch - 26, cw, 26), UI.riquadro(Color(0, 0, 0, .72), Color(0, 0, 0, 0), 0, 0, 0))
-		var fl := UI.testo(forza, 16, UI.ORO2, UI.font_titoli)
+		UI.metti(q, c, Rect2(x, y, cw, ch))
+		# stato e forza in una sola fascia in fondo alla carta, per non coprirne la testa
+		var fs: int = int(clampf(ch / 9.0, 13, 17))
+		var bh2: float = fs + 10.0
+		var stato_t: String = {"attiva": "Attiva", "nonpers": "Non combattuta", "imminente": "Imminente", "inattiva": "Inattiva"}[g.stato]
+		var forza := "%s · Terra %d" % [stato_t, g.terra] + (" · Mare %d" % g.mare if int(g.mare) > 0 else "") + (" · Flotte %d" % g.app if int(g.app) > 0 else "")
+		var fb := UI.pannello(q, Rect2(x, y + ch - bh2, cw, bh2), UI.riquadro(Color(e[1][2].darkened(.55), .9), Color(0, 0, 0, 0), 0, 0, 0))
+		var fl := UI.testo(forza, fs, UI.ORO2, UI.font_titoli)
 		fl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		UI.metti(fb, fl, Rect2(0, 0, cw, 26))
+		fl.clip_text = true
+		UI.metti(fb, fl, Rect2(2, 0, cw - 4, bh2))
 		if not g.cmd.is_empty():
-			var cb := UI.pannello(q, Rect2(x, y + 22 + ch - 52, cw, 26), UI.riquadro(Color(UI.ROSSO, .85), Color(0, 0, 0, 0), 0, 0, 0))
-			UI.metti(cb, UI.testo(" %s · %d leg. %d fl." % [", ".join(g.cmd), g.leg, g.flo], 15, UI.PERG), Rect2(0, 0, cw, 26))
+			var cb := UI.pannello(q, Rect2(x, y + ch - 2 * bh2, cw, bh2), UI.riquadro(Color(UI.ROSSO, .85), Color(0, 0, 0, 0), 0, 0, 0))
+			var cl := UI.testo(" %s · %d leg. %d fl." % [", ".join(g.cmd), g.leg, g.flo], fs - 1, UI.PERG)
+			cl.clip_text = true
+			UI.metti(cb, cl, Rect2(0, 0, cw, bh2))
 		x += cw + 10
 	# Foro: senatori, concessioni, province, capi in Curia
 	var y2 := zona_g + 14
@@ -322,6 +345,7 @@ func _foro(r: Rect2) -> void:
 		return
 	var cw2 := minf(hh * 700.0 / 501.0, (w - 24) / maxf(altri.size(), 1) - 8)
 	cw2 = maxf(cw2, 70)
+	hh = minf(hh, cw2 * 501.0 / 700.0)
 	var x2 := 14.0
 	for a in altri:
 		if x2 + cw2 > w - 8:
@@ -400,7 +424,7 @@ func _scelte(q: Control, area: Rect2, piede: Rect2, p: Dictionary, multi: bool) 
 		cols = c
 		var righe := ceili(float(n) / c)
 		rh = area.size.y / righe
-		if rh >= (64.0 if con_carte else 50.0) and area.size.x / c >= 260:
+		if rh >= (64.0 if con_carte else 50.0) or area.size.x / (c + 1) < 330:
 			break
 	rh = clampf(rh, 46, 96)
 	per = int(area.size.y / rh) * cols

@@ -251,9 +251,11 @@ static func vinci_guerra(m, cid: String, k: String) -> void:
 	if cid == "lr07":
 		S.erase("cleopatra")
 		S.capi_curia.erase("lr13")
+	Province.libera_alleate(m, cid)
 	S.guerre.erase(cid)
 	S.ordine_guerre.erase(cid)
-	S.scarti.append(cid)
+	if c.get("x", "") != "rivolta":
+		S.scarti.append(cid)
 	S.vinte = S.get("vinte", []) + [cid]
 	# altri comandanti sulla stessa guerra tornano a Roma
 	for x in m.vivi():

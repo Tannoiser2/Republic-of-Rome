@@ -208,7 +208,7 @@ func _prepara(q: String) -> void:
 			_prepara(modo), 21, str(scelte.get("scenario", "antica")) == sc), Rect2(mx + (i % 3) * (bw + 20), y + 46 + (i / 3) * 78, bw, 66))
 	y += 210
 	if q != "solo":
-		UI.metti(c, UI.testo("Regole avanzate (Pontefice Massimo e sacerdoti, avvocati nei processi, leggi votate in Senato)", 24), Rect2(mx, y, w, 36))
+		UI.metti(c, UI.testo("Regole avanzate (Pontefice Massimo, avvocati, leggi votate, guerre provinciali e guarnigioni)", 24), Rect2(mx, y, w, 36))
 		for i in 2:
 			var av: bool = i == 1
 			UI.metti(c, UI.bottone_chiaro("Sì" if av else "No", func():

@@ -87,6 +87,11 @@ static func utilita(m, f: int, p: Dictionary) -> float:
 					# chi si avvicina a 21 Influenza può diventare Console a vita: meglio non aiutarlo
 					u -= minaccia(m, k, 5)
 				u += (S.sen[k].mil - 3) * .5 * bene * .5
+		"guarnigione":
+			u += 2.0 if (m.C[p.prov].get("fr", false) or Province.attaccata(m, p.prov)) else -2.0
+			if S.prov.has(p.prov) and S.prov[p.prov].gov != "" and S.sen[S.prov[p.prov].gov].f == f: u += 2
+		"rich_guarn":
+			u += 1.0 if m.attive().size() >= 2 else -1.0
 		"pontefice":
 			var g: int = S.sen[p.cand].f
 			if g == f: u += 8
@@ -541,6 +546,8 @@ static func rispondi(m, f: int, d: Dictionary) -> Variant:
 			var p: Dictionary = d.proposta
 			var u: float = utilita(m, f, p)
 			return 0 if d.talenti >= -u * diffidenza(m, f, int(d.da)) else 1
+	if d.get("q", "") == "guarn_leg":
+		return mini(2, int(d.max))
 	if d.get("q", "") == "gabinia":
 		var k: String = d.sen
 		var serve: int = m.forza_terra(S.sen[k].cmd) + 3 - m.forza_attacco(k, false)
@@ -660,6 +667,15 @@ static func _affari(m, f: int, d: Dictionary) -> int:
 				var i: int = trova.call(func(v): return v[0] == "rinforza" and v[1] == k)
 				if i >= 0:
 					S.aula.ia_rinf = S.aula.get("ia_rinf", []) + [k]
+					return i
+	# 3b. regole avanzate: guarnigioni nelle province minacciate, con le legioni che il piano non usa
+	if m.avanzate() and pi.attacchi.is_empty() and m.forza_leg("roma") >= 4 and int(S.aula.get("ia_guarn", 0)) < 3:
+		for p in S.prov:
+			var minacciata: bool = Province.attaccata(m, p) or (m.C[p].get("fr", false) and S.eventi.has("barbari")) or (not S.prov[p].svil and S.eventi.has("disordini"))
+			if minacciata and Province.guarnigione(m, p) < 2:
+				var i: int = trova.call(func(v): return v[0] == "guarnigione" and v[1] == p)
+				if i >= 0:
+					S.aula.ia_guarn = int(S.aula.get("ia_guarn", 0)) + 1
 					return i
 	# 4. concessioni nel Foro
 	var ic: int = trova.call(func(v): return v[0] == "conc")

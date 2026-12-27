@@ -24,7 +24,12 @@
 "riv": null,
 "era": "er",
 "cond": null,
-"x": ""
+"x": "",
+"attacca": [
+"p06",
+"p07",
+"p08"
+]
 },
 "er01": {
 "t": "guerra",
@@ -50,7 +55,10 @@
 "riv": null,
 "era": "er",
 "cond": null,
-"x": "entrambe"
+"x": "entrambe",
+"attacca": [
+"p12"
+]
 },
 "er02": {
 "t": "guerra",
@@ -75,7 +83,11 @@
 "riv": "p12",
 "era": "er",
 "cond": null,
-"x": ""
+"x": "",
+"attacca": [
+"p11",
+"p12"
+]
 },
 "er03": {
 "t": "guerra",
@@ -129,7 +141,10 @@
 "riv": null,
 "era": "er",
 "cond": null,
-"x": "entrambe"
+"x": "entrambe",
+"attacca": [
+"p12"
+]
 },
 "er05": {
 "t": "guerra",
@@ -153,7 +168,11 @@
 "riv": "p12",
 "era": "er",
 "cond": null,
-"x": ""
+"x": "",
+"attacca": [
+"p11",
+"p12"
+]
 },
 "er06": {
 "t": "guerra",
@@ -181,7 +200,11 @@
 "riv": null,
 "era": "er",
 "cond": null,
-"x": "appaltatori"
+"x": "appaltatori",
+"attacca": [
+"p06",
+"p07"
+]
 },
 "er07": {
 "t": "fam",
@@ -623,7 +646,12 @@
 "riv": "p15",
 "era": "er",
 "cond": null,
-"x": ""
+"x": "",
+"attacca": [
+"p03",
+"p12",
+"p02"
+]
 },
 "er47": {
 "t": "conc",
@@ -773,7 +801,11 @@
 "riv": null,
 "era": "mr",
 "cond": null,
-"x": ""
+"x": "",
+"attacca": [
+"p13",
+"p03"
+]
 },
 "mr01": {
 "t": "guerra",
@@ -797,7 +829,10 @@
 "riv": null,
 "era": "mr",
 "cond": "p14",
-"x": "granosic"
+"x": "granosic",
+"attacca": [
+"p14"
+]
 },
 "mr02": {
 "t": "guerra",
@@ -821,7 +856,11 @@
 "riv": "p12",
 "era": "mr",
 "cond": null,
-"x": ""
+"x": "",
+"attacca": [
+"p11",
+"p12"
+]
 },
 "mr03": {
 "t": "guerra",
@@ -873,7 +912,10 @@
 "riv": null,
 "era": "mr",
 "cond": null,
-"x": ""
+"x": "",
+"attacca": [
+"p11"
+]
 },
 "mr05": {
 "t": "legge",
@@ -1012,7 +1054,12 @@
 "riv": null,
 "era": "mr",
 "cond": null,
-"x": "subito"
+"x": "subito",
+"attacca": [
+"p06",
+"p11",
+"p08"
+]
 },
 "mr16": {
 "t": "intr",
@@ -1048,7 +1095,10 @@
 "riv": null,
 "era": "mr",
 "cond": null,
-"x": ""
+"x": "",
+"attacca": [
+"p01"
+]
 },
 "mr19": {
 "t": "guerra",
@@ -1073,7 +1123,11 @@
 "riv": null,
 "era": "mr",
 "cond": "p09p10",
-"x": ""
+"x": "",
+"attacca": [
+"p09",
+"p10"
+]
 },
 "mr20": {
 "t": "legge",
@@ -1122,7 +1176,10 @@
 "riv": null,
 "era": "mr",
 "cond": "p09",
-"x": ""
+"x": "",
+"attacca": [
+"p09"
+]
 },
 "mr25": {
 "t": "evf",
@@ -1248,7 +1305,10 @@
 "riv": null,
 "era": "mr",
 "cond": "p14",
-"x": "granosic"
+"x": "granosic",
+"attacca": [
+"p14"
+]
 },
 "mr36": {
 "t": "sta",
@@ -1355,7 +1415,13 @@
 "riv": "p03",
 "era": "lr",
 "cond": null,
-"x": ""
+"x": "",
+"attacca": [
+"p03",
+"p15",
+"p12",
+"p02"
+]
 },
 "lr01": {
 "t": "evf",
@@ -1387,7 +1453,11 @@
 "riv": null,
 "era": "lr",
 "cond": null,
-"x": ""
+"x": "",
+"attacca": [
+"p04",
+"p05"
+]
 },
 "lr03": {
 "t": "guerra",
@@ -1413,7 +1483,12 @@
 "riv": "p08",
 "era": "lr",
 "cond": null,
-"x": ""
+"x": "",
+"attacca": [
+"p06",
+"p07",
+"p08"
+]
 },
 "lr04": {
 "t": "guerra",
@@ -1437,7 +1512,12 @@
 "riv": "p03",
 "era": "lr",
 "cond": null,
-"x": ""
+"x": "",
+"attacca": [
+"p03",
+"p15",
+"p02"
+]
 },
 "lr05": {
 "t": "guerra",
@@ -1463,7 +1543,12 @@
 "riv": "p08",
 "era": "lr",
 "cond": null,
-"x": ""
+"x": "",
+"attacca": [
+"p06",
+"p07",
+"p08"
+]
 },
 "lr06": {
 "t": "guerra",
@@ -1490,7 +1575,11 @@
 "riv": null,
 "era": "lr",
 "cond": null,
-"x": "bitinia"
+"x": "bitinia",
+"attacca": [
+"p15",
+"p02"
+]
 },
 "lr07": {
 "t": "guerra",
@@ -1801,7 +1890,13 @@
 "riv": null,
 "era": "lr",
 "cond": null,
-"x": ""
+"x": "",
+"attacca": [
+"p04",
+"p03",
+"p15",
+"p02"
+]
 },
 "lr33": {
 "t": "legge",
@@ -1876,7 +1971,11 @@
 "riv": null,
 "era": "lr",
 "cond": "p09p10",
-"x": ""
+"x": "",
+"attacca": [
+"p09",
+"p10"
+]
 },
 "lr40": {
 "t": "guerra",
@@ -2010,7 +2109,22 @@
 0
 ]
 ],
-"sempre": true
+"sempre": true,
+"fu": [
+3,
+7,
+60,
+8,
+13
+],
+"fd": [
+3,
+7,
+60,
+8,
+13
+],
+"fr": false
 },
 "p01": {
 "t": "prov",
@@ -2035,7 +2149,22 @@
 1
 ]
 ],
-"sempre": false
+"sempre": false,
+"fu": [
+3,
+5,
+20,
+5,
+3
+],
+"fd": [
+4,
+5,
+30,
+10,
+5
+],
+"fr": false
 },
 "p02": {
 "t": "prov",
@@ -2060,7 +2189,22 @@
 3
 ]
 ],
-"sempre": false
+"sempre": false,
+"fu": [
+6,
+5,
+35,
+10,
+10
+],
+"fd": [
+6,
+5,
+50,
+10,
+10
+],
+"fr": false
 },
 "p03": {
 "t": "prov",
@@ -2085,7 +2229,22 @@
 2
 ]
 ],
-"sempre": false
+"sempre": false,
+"fu": [
+2,
+5,
+10,
+1,
+3
+],
+"fd": [
+4,
+5,
+30,
+10,
+5
+],
+"fr": false
 },
 "p04": {
 "t": "prov",
@@ -2110,7 +2269,22 @@
 3
 ]
 ],
-"sempre": false
+"sempre": false,
+"fu": [
+2,
+5,
+10,
+0,
+3
+],
+"fd": [
+3,
+5,
+20,
+1,
+5
+],
+"fr": false
 },
 "p05": {
 "t": "prov",
@@ -2135,7 +2309,22 @@
 2
 ]
 ],
-"sempre": false
+"sempre": false,
+"fu": [
+1,
+5,
+15,
+5,
+5
+],
+"fd": [
+2,
+5,
+20,
+10,
+5
+],
+"fr": true
 },
 "p06": {
 "t": "prov",
@@ -2160,7 +2349,22 @@
 -1
 ]
 ],
-"sempre": false
+"sempre": false,
+"fu": [
+1,
+0,
+15,
+5,
+0
+],
+"fd": [
+2,
+0,
+20,
+10,
+0
+],
+"fr": true
 },
 "p07": {
 "t": "prov",
@@ -2185,7 +2389,22 @@
 1
 ]
 ],
-"sempre": false
+"sempre": false,
+"fu": [
+1,
+0,
+10,
+5,
+0
+],
+"fd": [
+2,
+0,
+20,
+10,
+0
+],
+"fr": false
 },
 "p08": {
 "t": "prov",
@@ -2210,7 +2429,22 @@
 1
 ]
 ],
-"sempre": false
+"sempre": false,
+"fu": [
+3,
+0,
+10,
+5,
+0
+],
+"fd": [
+6,
+0,
+20,
+10,
+0
+],
+"fr": true
 },
 "p09": {
 "t": "prov",
@@ -2235,7 +2469,22 @@
 1
 ]
 ],
-"sempre": false
+"sempre": false,
+"fu": [
+1,
+0,
+10,
+5,
+0
+],
+"fd": [
+2,
+0,
+15,
+10,
+0
+],
+"fr": true
 },
 "p10": {
 "t": "prov",
@@ -2260,7 +2509,22 @@
 -1
 ]
 ],
-"sempre": false
+"sempre": false,
+"fu": [
+2,
+0,
+10,
+5,
+0
+],
+"fd": [
+4,
+0,
+20,
+10,
+0
+],
+"fr": true
 },
 "p11": {
 "t": "prov",
@@ -2285,7 +2549,22 @@
 0
 ]
 ],
-"sempre": false
+"sempre": false,
+"fu": [
+2,
+0,
+5,
+5,
+0
+],
+"fd": [
+4,
+0,
+15,
+10,
+0
+],
+"fr": true
 },
 "p12": {
 "t": "prov",
@@ -2310,7 +2589,22 @@
 2
 ]
 ],
-"sempre": false
+"sempre": false,
+"fu": [
+5,
+5,
+30,
+10,
+10
+],
+"fd": [
+5,
+5,
+40,
+10,
+10
+],
+"fr": true
 },
 "p13": {
 "t": "prov",
@@ -2335,7 +2629,22 @@
 1
 ]
 ],
-"sempre": false
+"sempre": false,
+"fu": [
+0,
+0,
+5,
+0,
+3
+],
+"fd": [
+1,
+0,
+10,
+1,
+5
+],
+"fr": false
 },
 "p14": {
 "t": "prov",
@@ -2360,7 +2669,22 @@
 2
 ]
 ],
-"sempre": false
+"sempre": false,
+"fu": [
+2,
+0,
+30,
+10,
+5
+],
+"fd": [
+2,
+0,
+40,
+10,
+5
+],
+"fr": false
 },
 "p15": {
 "t": "prov",
@@ -2385,7 +2709,22 @@
 0
 ]
 ],
-"sempre": false
+"sempre": false,
+"fu": [
+4,
+5,
+20,
+10,
+10
+],
+"fd": [
+4,
+5,
+30,
+10,
+10
+],
+"fr": false
 },
 "ev00": {
 "t": "evento",
@@ -2494,6 +2833,358 @@
 "k": "verre",
 "n": "Processo a Verre",
 "n2": "Un altro processo per corruzione"
+},
+"p00r": {
+"t": "guerra",
+"n": "Rivolta della provincia Aegyptus",
+"serie": "rivp00",
+"num": 1,
+"tot": 1,
+"land": 3,
+"fs": 0,
+"nav": 7,
+"D": [],
+"S": [],
+"bottino": 0,
+"att": true,
+"sic": false,
+"crea": [
+"p00"
+],
+"riv": null,
+"era": "",
+"cond": null,
+"x": "rivolta"
+},
+"p01r": {
+"t": "guerra",
+"n": "Rivolta della provincia Africa",
+"serie": "rivp01",
+"num": 1,
+"tot": 1,
+"land": 3,
+"fs": 0,
+"nav": 5,
+"D": [],
+"S": [],
+"bottino": 0,
+"att": true,
+"sic": false,
+"crea": [
+"p01"
+],
+"riv": null,
+"era": "",
+"cond": null,
+"x": "rivolta"
+},
+"p02r": {
+"t": "guerra",
+"n": "Rivolta della provincia Asia",
+"serie": "rivp02",
+"num": 1,
+"tot": 1,
+"land": 6,
+"fs": 0,
+"nav": 5,
+"D": [],
+"S": [],
+"bottino": 0,
+"att": true,
+"sic": false,
+"crea": [
+"p02"
+],
+"riv": null,
+"era": "",
+"cond": null,
+"x": "rivolta"
+},
+"p03r": {
+"t": "guerra",
+"n": "Rivolta della provincia Bithynia",
+"serie": "rivp03",
+"num": 1,
+"tot": 1,
+"land": 2,
+"fs": 0,
+"nav": 5,
+"D": [],
+"S": [],
+"bottino": 0,
+"att": true,
+"sic": false,
+"crea": [
+"p03"
+],
+"riv": null,
+"era": "",
+"cond": null,
+"x": "rivolta"
+},
+"p04r": {
+"t": "guerra",
+"n": "Rivolta della provincia Cilicia et Cyprus",
+"serie": "rivp04",
+"num": 1,
+"tot": 1,
+"land": 2,
+"fs": 0,
+"nav": 5,
+"D": [],
+"S": [],
+"bottino": 0,
+"att": true,
+"sic": false,
+"crea": [
+"p04"
+],
+"riv": null,
+"era": "",
+"cond": null,
+"x": "rivolta"
+},
+"p05r": {
+"t": "guerra",
+"n": "Rivolta della provincia Creta et Cyrenaica",
+"serie": "rivp05",
+"num": 1,
+"tot": 1,
+"land": 1,
+"fs": 0,
+"nav": 5,
+"D": [],
+"S": [],
+"bottino": 0,
+"att": true,
+"sic": false,
+"crea": [
+"p05"
+],
+"riv": null,
+"era": "",
+"cond": null,
+"x": "rivolta"
+},
+"p06r": {
+"t": "guerra",
+"n": "Rivolta della provincia Gallia Cisalpina",
+"serie": "rivp06",
+"num": 1,
+"tot": 1,
+"land": 1,
+"fs": 0,
+"nav": 0,
+"D": [],
+"S": [],
+"bottino": 0,
+"att": true,
+"sic": false,
+"crea": [
+"p06"
+],
+"riv": null,
+"era": "",
+"cond": null,
+"x": "rivolta"
+},
+"p07r": {
+"t": "guerra",
+"n": "Rivolta della provincia Gallia Narbonensis",
+"serie": "rivp07",
+"num": 1,
+"tot": 1,
+"land": 1,
+"fs": 0,
+"nav": 0,
+"D": [],
+"S": [],
+"bottino": 0,
+"att": true,
+"sic": false,
+"crea": [
+"p07"
+],
+"riv": null,
+"era": "",
+"cond": null,
+"x": "rivolta"
+},
+"p08r": {
+"t": "guerra",
+"n": "Rivolta della provincia Gallia Transalpina",
+"serie": "rivp08",
+"num": 1,
+"tot": 1,
+"land": 3,
+"fs": 0,
+"nav": 0,
+"D": [],
+"S": [],
+"bottino": 0,
+"att": true,
+"sic": false,
+"crea": [
+"p08"
+],
+"riv": null,
+"era": "",
+"cond": null,
+"x": "rivolta"
+},
+"p09r": {
+"t": "guerra",
+"n": "Rivolta della provincia Hispania Citerior",
+"serie": "rivp09",
+"num": 1,
+"tot": 1,
+"land": 1,
+"fs": 0,
+"nav": 0,
+"D": [],
+"S": [],
+"bottino": 0,
+"att": true,
+"sic": false,
+"crea": [
+"p09"
+],
+"riv": null,
+"era": "",
+"cond": null,
+"x": "rivolta"
+},
+"p10r": {
+"t": "guerra",
+"n": "Rivolta della provincia Hispania Ulterior",
+"serie": "rivp10",
+"num": 1,
+"tot": 1,
+"land": 2,
+"fs": 0,
+"nav": 0,
+"D": [],
+"S": [],
+"bottino": 0,
+"att": true,
+"sic": false,
+"crea": [
+"p10"
+],
+"riv": null,
+"era": "",
+"cond": null,
+"x": "rivolta"
+},
+"p11r": {
+"t": "guerra",
+"n": "Rivolta della provincia Illyricum",
+"serie": "rivp11",
+"num": 1,
+"tot": 1,
+"land": 2,
+"fs": 0,
+"nav": 0,
+"D": [],
+"S": [],
+"bottino": 0,
+"att": true,
+"sic": false,
+"crea": [
+"p11"
+],
+"riv": null,
+"era": "",
+"cond": null,
+"x": "rivolta"
+},
+"p12r": {
+"t": "guerra",
+"n": "Rivolta della provincia Macedonia",
+"serie": "rivp12",
+"num": 1,
+"tot": 1,
+"land": 5,
+"fs": 0,
+"nav": 5,
+"D": [],
+"S": [],
+"bottino": 0,
+"att": true,
+"sic": false,
+"crea": [
+"p12"
+],
+"riv": null,
+"era": "",
+"cond": null,
+"x": "rivolta"
+},
+"p13r": {
+"t": "guerra",
+"n": "Rivolta della provincia Sardinia et Corsica",
+"serie": "rivp13",
+"num": 1,
+"tot": 1,
+"land": 0,
+"fs": 0,
+"nav": 0,
+"D": [],
+"S": [],
+"bottino": 0,
+"att": true,
+"sic": false,
+"crea": [
+"p13"
+],
+"riv": null,
+"era": "",
+"cond": null,
+"x": "rivolta"
+},
+"p14r": {
+"t": "guerra",
+"n": "Rivolta della provincia Sicilia",
+"serie": "rivp14",
+"num": 1,
+"tot": 1,
+"land": 2,
+"fs": 0,
+"nav": 0,
+"D": [],
+"S": [],
+"bottino": 0,
+"att": true,
+"sic": false,
+"crea": [
+"p14"
+],
+"riv": null,
+"era": "",
+"cond": null,
+"x": "rivolta"
+},
+"p15r": {
+"t": "guerra",
+"n": "Rivolta della provincia Syria",
+"serie": "rivp15",
+"num": 1,
+"tot": 1,
+"land": 4,
+"fs": 0,
+"nav": 5,
+"D": [],
+"S": [],
+"bottino": 0,
+"att": true,
+"sic": false,
+"crea": [
+"p15"
+],
+"riv": null,
+"era": "",
+"cond": null,
+"x": "rivolta"
 }
 },
 "eventi_er": {

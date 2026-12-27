@@ -543,6 +543,8 @@ func forza_terra(cid: String) -> int:
 	var f: int = int(C[cid].land) * molt(cid)
 	for c in g.capi:
 		f += int(C[c].f)
+	for a in g.get("alleate", []):
+		f += int(a.forza)
 	if g.get("meta", false):
 		f = f / 2
 	return f
@@ -971,6 +973,10 @@ func fase_mortalita() -> void:
 
 # ================================================================ II. RENDITE
 func fase_rendite() -> void:
+	if avanzate():
+		await Province.inizio_rendite(self)
+		if S.fine:
+			return
 	var entr := {}
 	for f in S.f.size():
 		entr[f] = 0
@@ -1022,6 +1028,10 @@ func fase_rendite() -> void:
 		var gv: Dictionary = S.sen[pr.gov]
 		if gv.rib:
 			continue
+		if avanzate() and Province.ferma(self, p):
+			if Province.attaccata(self, p):
+				nota("La %s non rende: è sotto attacco" % C[p].n)
+			continue
 		var cp: Dictionary = C[p]
 		var tab: Array = cp.d if pr.svil else cp.u
 		if gv.f >= 0:
@@ -1065,6 +1075,8 @@ func fase_rendite() -> void:
 	for f in giro():
 		await redistribuzione(f, entr[f])
 	S.tesoro += entrate - uscite
+	if avanzate():
+		Province.tasse_locali(self)
 	S.agrarie = S.agrarie.filter(func(a): return int(a) != 1)
 	nota("Stato: +%d entrate, -%d spese (guerre %d, unità %d). Tesoro %d" % [entrate, uscite, attive().size(), unita, S.tesoro], "tesoro")
 	if S.tesoro < 0:
@@ -1248,6 +1260,10 @@ func fase_combattimento() -> void:
 			if S.fine:
 				return
 	S.ordine_invii = []
+	if avanzate():
+		await Province.difese(self, combattute)
+		if S.fine:
+			return
 	# guerre non combattute
 	for c in attive():
 		if not combattute.get(c, false):

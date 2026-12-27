@@ -81,7 +81,7 @@ func pesca(f: int, cid: String) -> void:
 			S.foro_sen.append(k)
 			m.nota("Il senatore %s arriva nel Foro" % c.n, "carta")
 		"guerra":
-			arriva_guerra(cid)
+			await arriva_guerra(cid)
 		"capo":
 			arriva_capo(cid)
 		"evf":
@@ -166,6 +166,8 @@ func arriva_guerra(cid: String) -> void:
 		for p in c.crea:
 			crea_provincia(p)
 	effetti_guerra(cid)
+	if m.avanzate() and S.guerre.has(cid) and S.guerre[cid].stato == "attiva":
+		await Province.pretendente(m)
 
 ## effetti speciali delle carte guerra quando sono in gioco
 func effetti_guerra(cid: String) -> void:
@@ -329,8 +331,14 @@ func evento(e: String) -> void:
 				S.eventi.erase(e)
 		"verre":
 			pass
+		"barbari", "disordini", "pretendente":
+			if m.avanzate():
+				m.nota({"barbari": "Le province di frontiera dovranno respingere i barbari all'inizio delle prossime rendite", "disordini": "Le province non sviluppate rischiano la rivolta all'inizio delle prossime rendite", "pretendente": "Alla prossima guerra attiva una provincia a caso si ribellerà"}[e])
+			else:
+				m.nota("Questo evento fa parte delle regole avanzate: in questa partita non ha effetto")
+				S.eventi.erase(e)
 		_:
-			m.nota("Questo evento riguarda le regole avanzate: qui non ha effetto")
+			m.nota("Questo evento fa parte delle regole avanzate: in questa partita non ha effetto")
 			S.eventi.erase(e)
 
 func distruggi_concessione(cid: String) -> void:

@@ -682,6 +682,14 @@ func _menu_affari(f: int) -> Array:
 		o.append({"t": "Arruola legioni e flotte", "d": "%d talenti l'una, tesoro %d" % [m.costo_unita(), S.tesoro], "v": ["arruola"]})
 	if m.n_leg("roma") + m.n_flo("roma") > 0 and not S.aula.costruite:
 		o.append({"t": "Congeda legioni o flotte", "d": "risparmi 2 talenti l'una a turno", "v": ["congeda"]})
+	if m.avanzate():
+		for p in S.prov:
+			if S.prov[p].gov != "" and S.sen[S.prov[p].gov].rib:
+				continue
+			if m.n_leg("roma") > 0 and not fatte.has("guarn|" + p):
+				o.append({"t": "Guarnigione nella %s" % m.C[p].n, "d": "ora %d legioni%s" % [Province.guarnigione(m, p), ", frontiera" if m.C[p].get("fr", false) else ""], "c": p, "v": ["guarnigione", p]})
+			if Province.guarnigione(m, p) > 0 and int(S.prov[p].get("guarn_t", -1)) != S.turno and not fatte.has("rguarn|" + p):
+				o.append({"t": "Richiama la guarnigione della %s" % m.C[p].n, "c": p, "v": ["rich_guarn", p]})
 	for c in S.foro_conc:
 		if not fatte.has("conc|" + c) and not (c == "er33" and S.agrarie.is_empty()):
 			o.append({"t": "Assegna la concessione %s" % m.C[c].n, "c": c, "v": ["conc", c]})
@@ -746,6 +754,20 @@ func esegui(v: Array, f: int, tribuno := false) -> bool:
 				S.foro_conc.erase(c)
 				S.sen[k].conc.append(c)
 				m.nota("%s riceve la concessione %s" % [m.nome(k), m.C[c].n], "concessione")
+		"guarnigione":
+			var p: String = v[1]
+			var n: int = await m.numero(f, "guarn_leg", "Quante legioni nella %s?" % m.C[p].n, "Le legioni di guarnigione difendono la provincia (raddoppiano gli eserciti locali, +2 contro i barbari) e le paga lo Stato.", 0, m.n_leg("roma"), {"prov": p})
+			if n > 0 and await vota({"tipo": "guarnigione", "t": "Mandare %d legioni di guarnigione nella %s" % [n, m.C[p].n], "prov": p, "leg": n, "firma": "guarn|" + p}, f, tribuno):
+				_sposta(n, 0, "roma", "p:" + p)
+				S.prov[p].guarn_t = S.turno
+			else:
+				fatte["guarn|" + p] = true
+		"rich_guarn":
+			var p: String = v[1]
+			if await vota({"tipo": "rich_guarn", "t": "Richiamare la guarnigione della %s" % m.C[p].n, "prov": p, "firma": "rguarn|" + p}, f, tribuno):
+				for l in S.leg:
+					if l.loc == "p:" + p:
+						l.loc = "roma"
 		"agraria":
 			await _agraria(v[1], f, tribuno)
 		"abroga":

@@ -7,7 +7,7 @@ Versione digitale in italiano di **The Republic of Rome** (Richard Berthold, Don
 ## Cosa c'è
 
 - Le partite lunghe (dall'Antica alla Tarda, dalla Mezzo alla Tarda) e la storia alternativa, come nel regolamento (3.04, 3.05).
-- Regole avanzate attivabili: Pontefice Massimo con i sacerdoti, avvocati nei processi, leggi votate in Senato.
+- Regole avanzate attivabili: Pontefice Massimo con i sacerdoti, avvocati nei processi, leggi votate in Senato, guerre provinciali con forze locali e guarnigioni, eventi Incursioni barbariche, Disordini interni e Pretendente.
 - Scambio di carte fra fazioni nella Rivoluzione (in cambio di talenti della cassa); Cleopatra VII si tiene in mano e si gioca prima della battaglia contro la Guerra Alessandrina.
 - I tre scenari del regolamento: **Repubblica Antica** (264 a.C.), **Repubblica di Mezzo** (146 a.C.) e **Repubblica Tarda** (88 a.C.), ognuno con il suo mazzo, le famiglie, le legioni, le province iniziali, la tabella degli eventi e la fedeltà delle legioni ai ribelli.
 - Il gioco base completo: Mortalità, Rendite, Foro, Popolazione, Senato (consoli, dittatore, censore, processi, governatori, concessioni, leggi agrarie, eserciti, Console a vita, assassinii), Combattimento e Rivoluzione con la marcia su Roma.
@@ -29,7 +29,7 @@ Versione digitale in italiano di **The Republic of Rome** (Richard Berthold, Don
 - Nel solitario le neutrali usano il Senato normale (con voti e trattative) invece della Coalizione di governo delle schede ufficiali.
 - Le leggi si promulgano all'inizio del Senato (il regolamento dice «in qualsiasi momento del Senato»).
 - Nelle preparazioni della Mezzo e della Tarda le province iniziali vanno al senatore meno influente di ogni fazione, con una durata a caso fra 1 e 3 turni.
-- Delle regole avanzate non ci sono le guerre provinciali, i governatori ribelli e lo scioglimento delle legioni (servirebbero i dati delle forze provinciali, che le carte non riportano); gli eventi che le riguardano non hanno effetto. Il Pontefice Massimo non si può revocare con il voto dei due terzi; l'avvocato si sceglie fra i senatori della propria fazione.
+- Delle regole avanzate non ci sono i governatori ribelli e lo scioglimento delle legioni. Le forze provinciali si armano da sole (eserciti e flotte in parti uguali), e le province battute non fanno la battaglia navale separata. Il Pontefice Massimo non si può revocare con il voto dei due terzi; l'avvocato si sceglie fra i senatori della propria fazione.
 
 ## Com'è fatto
 

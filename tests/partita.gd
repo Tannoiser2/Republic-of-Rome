@@ -3,9 +3,11 @@ extends SceneTree
 func _init() -> void:
 	var n := 6
 	var sc := "antica"
+	var av := false
 	for a in OS.get_cmdline_user_args():
 		if a.is_valid_int(): n = a.to_int()
-		if a in ["antica", "mezzo", "tarda"]: sc = a
+		if a in ["antica", "mezzo", "tarda", "estesa", "estesa_mezzo", "alternativa"]: sc = a
+		if a == "avanzate": av = true
 	var esiti := {}
 	Motore.stampa = OS.get_cmdline_user_args().has("v")
 	for i in n:
@@ -16,11 +18,11 @@ func _init() -> void:
 		var gg := []
 		for f in nf:
 			gg.append({"nome": Motore.FAZIONI[f], "ia": true, "liv": 2})
-		m.nuova({"scenario": sc}, gg)
+		m.nuova({"scenario": sc, "avanzate": av}, gg)
 		m.prepara_scenario()
 		m.gioca()
 		var t0 := Time.get_ticks_msec()
-		while not m.S.fine and Time.get_ticks_msec() - t0 < 40000:
+		while not m.S.fine and Time.get_ticks_msec() - t0 < 90000:
 			await process_frame
 		var e: String = m.S.esito if m.S.fine else "NON FINITA (turno %d fase %s)" % [m.S.turno, m.S.fase]
 		print("Partita %d (%d fazioni): turno %d — %s" % [i + 1, nf, m.S.turno, e])

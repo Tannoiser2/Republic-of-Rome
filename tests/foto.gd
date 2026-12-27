@@ -16,6 +16,7 @@ func _init() -> void:
 	await _attesa(10)
 	await _foto("menu")
 	main.scelte.scenario = "tarda"
+	main.scelte.avanzate = true
 	main._prepara("ia")
 	await _attesa(10)
 	await _foto("prepara")
@@ -44,6 +45,10 @@ func _init() -> void:
 	main._regole()
 	await _attesa(8)
 	await _foto("regole2")
+	main._pag = 15
+	main._regole()
+	await _attesa(8)
+	await _foto("regole3")
 	quit()
 func _attesa(n: int) -> void:
 	for i in n:

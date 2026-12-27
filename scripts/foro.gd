@@ -58,6 +58,7 @@ func iniziativa(f: int) -> void:
 func pesca(f: int, cid: String) -> void:
 	var S: Dictionary = m.S
 	var c: Dictionary = m.C[cid]
+	m.controlla_era(cid)
 	if m.carta_fazione(cid):
 		S.f[f].mano.append(cid)
 		m.nota("I %s pescano una carta fazione" % m.nome_f(f), "carta")
@@ -263,11 +264,26 @@ func evento(e: String) -> void:
 						await m.morte(k, "epidemia straniera")
 		"presagi":
 			S.presagi = 1 if n == 1 else n
-			if n == 1 or true:
+			var pm: String = S.get("pontefice", "")
+			if m.avanzate() and pm != "" and S.sen.has(pm) and S.sen[pm].dove != "morto":
+				var pagato: int = mini(20, S.sen[pm].tes)
+				S.sen[pm].tes -= pagato
+				m.nota("Il Pontefice Massimo %s paga %d talenti per i sacrifici" % [m.nome(pm), pagato])
+				if pagato < 20 or n >= 2:
+					var resto: int = 20 - pagato
+					var g: int = S.sen[pm].f
+					var dallacassa: int = mini(S.f[g].tesoro, resto + 10)
+					S.f[g].tesoro -= dallacassa
+					S.tesoro -= maxi(0, resto - dallacassa)
+					S.pontefice = ""
+					S.sen[pm].magg = true
+					S.sen[pm].inf = maxi(0, S.sen[pm].inf - 5)
+					m.nota("Gli dèi sono contrari: %s perde la carica di Pontefice Massimo (-5 Influenza)" % m.nome(pm), "ufficio")
+			else:
 				S.tesoro -= 20
 				m.nota("Lo Stato paga 20 talenti per sacrifici e restauri dei templi")
-				if S.tesoro < 0:
-					await m.bancarotta()
+			if S.tesoro < 0:
+				await m.bancarotta()
 		"carenza":
 			S.carenza += 1
 			m.nota("Arruolare costa ora %d talenti per unità" % m.costo_unita())

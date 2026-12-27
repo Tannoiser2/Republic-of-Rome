@@ -87,6 +87,19 @@ static func utilita(m, f: int, p: Dictionary) -> float:
 					# chi si avvicina a 21 Influenza può diventare Console a vita: meglio non aiutarlo
 					u -= minaccia(m, k, 5)
 				u += (S.sen[k].mil - 3) * .5 * bene * .5
+		"pontefice":
+			var g: int = S.sen[p.cand].f
+			if g == f: u += 8
+			else:
+				u -= 1.5 * peso_rivale(m, f, g) + minaccia(m, p.cand, 5)
+		"legge":
+			u += 1.0
+			match m.C[p.legge].k:
+				"riforme":
+					for k in m.vivi():
+						if S.sen[k].f == f and S.sen[k].inf >= 18: u -= 6
+				"giulia", "plauzia":
+					u += S.disordini * .6
 		"censore":
 			var g: int = S.sen[p.cand].f
 			if g == f: u += 7
@@ -355,12 +368,20 @@ static func rispondi(m, f: int, d: Dictionary) -> Variant:
 			return 0 if S.sen[k].f == f or (pericolo(m) > 10 and minaccia(m, k, 7) < 8) or (peso_rivale(m, f, S.sen[k].f) < 1.2 and minaccia(m, k, 7) == 0) else 1
 		"magister":
 			return _max_idx(o, func(x): return S.sen[x.v].mil + (5 if S.sen[x.v].f == f else 0))
-		"censore", "governatore", "conc_a", "abroga_chi":
+		"sacerdote":
+			return _max_idx(o, func(x): return -1.0 if x.v == "" else (5.0 if S.sen[x.v].f == f else -peso_rivale(m, f, S.sen[x.v].f)))
+		"avvocato":
+			return _max_idx(o, func(x): return float(S.sen[x.v].ora) + (0.0 if x.v == d.accusato else .5))
+		"promotori_legge":
+			var idx := range(o.size())
+			idx.sort_custom(func(a, b): return S.sen[o[a].v].ora > S.sen[o[b].v].ora)
+			return idx.slice(0, 2)
+		"censore", "governatore", "conc_a", "abroga_chi", "pontefice":
 			var best := 0
 			var bv := -999.0
 			for i in o.size():
 				var k: String = o[i].v
-				var p := {"tipo": {"censore": "censore", "governatore": "governatore", "conc_a": "conc", "abroga_chi": "abroga"}[d.q], "cand": k, "prov": d.get("prov", ""), "conc": d.get("conc", ""), "prop": f, "liv": 2, "firma": ""}
+				var p := {"tipo": {"censore": "censore", "governatore": "governatore", "conc_a": "conc", "abroga_chi": "abroga", "pontefice": "pontefice"}[d.q], "cand": k, "prov": d.get("prov", ""), "conc": d.get("conc", ""), "prop": f, "liv": 2, "firma": ""}
 				var mia: float = utilita(m, f, p) if p.tipo != "abroga" else -S.sen[k].pop
 				# armamenti e cantieri pagano quando si arruola: meglio a chi partirà con un grande esercito
 				if p.tipo == "conc" and m.C[p.conc].get("x", "") in ["armamenti", "cantieri"] and S.sen[k].uff in ["console_campo", "dittatore"]:
@@ -456,6 +477,33 @@ static func rispondi(m, f: int, d: Dictionary) -> Variant:
 		"scarta":
 			return _max_idx(o, func(x): return {"intr": 2, "legge": 1, "conc": 0, "sta": -3}.get(m.C[x.v].t, 0) + (3 if m.C[x.v].get("k", "") in ["traffico", "ricatto"] else 0))
 		"riscatto":
+			return 0
+		"scambio":
+			# si vende uno statista che solo un altro può giocare, o una carta che a noi non serve
+			var best := 0
+			var bv := 0.0
+			for i in range(1, o.size()):
+				var c: String = o[i].v[0]
+				var g: int = o[i].v[1]
+				var val_g: float = valore_carta(m, g, c)
+				var val_f: float = valore_carta(m, f, c)
+				if S.get("scambi_no", {}).has("%s|%d" % [c, g]):
+					continue
+				var v: float = minf(val_g, float(S.f[g].tesoro) - 5.0) - val_f - peso_rivale(m, f, g) * 4.0
+				if v > bv: bv = v; best = i
+			if best > 0:
+				var g2: int = o[best].v[1]
+				S.f[f]._prezzo = clampi(int(minf(valore_carta(m, g2, o[best].v[0]) * .7, S.f[g2].tesoro - 5)), 3, 40)
+			return best
+		"scambio_prezzo":
+			return clampi(int(S.f[f].get("_prezzo", 10)), int(d.get("min", 0)), int(d.max))
+		"scambio_ok":
+			var val: float = valore_carta(m, f, d.carta)
+			return 0 if val >= float(d.prezzo) * diffidenza(m, f, int(d.da)) and S.f[f].tesoro - int(d.prezzo) >= 5 else 1
+		"cleopatra":
+			var gk: int = S.sen[d.sen].f
+			if gk == f: return 1
+			if pericolo(m) < 5 and peso_rivale(m, f, gk) > 1.6: return 2
 			return 0
 		"catilina":
 			return _max_idx(o, func(x): return peso_rivale(m, f, int(x.v)) * 10 + m.influenza_f(int(x.v)) * .2)
@@ -788,6 +836,25 @@ static func fabbisogno(m, c: String, mil: int, margine: int) -> Dictionary:
 static func _facilita(m, c: String) -> float:
 	var fb: Dictionary = fabbisogno(m, c, 3, 5)
 	return -float(maxi(0, fb.leg - m.forza_leg("roma")) + maxi(0, fb.flo - m.n_flo("roma")) * 1.2) + _priorita(m, c) * .05
+
+## quanto vale una carta della mano per una fazione, in talenti
+static func valore_carta(m, f: int, c: String) -> float:
+	var S: Dictionary = m.S
+	var k: Dictionary = m.C[c]
+	match k.t:
+		"sta":
+			if not m.statista_giocabile(f, c):
+				return 0.0
+			var num: int = str(k.id).to_int()
+			var ha_famiglia: bool = m.vivi(f).any(func(x): return S.sen[x].num == num)
+			return (12.0 if ha_famiglia else 6.0) + int(k.inf) * 1.5 + int(k.mil) + int(k.ora)
+		"conc":
+			return 5.0 + int(k.r) * 3.0
+		"intr":
+			return {"tribuno": 8.0, "assassino": 4.0, "guardia": 5.0, "seduzione": 9.0, "ricatto": 8.0, "traffico": 6.0}.get(k.k, 5.0)
+		"legge":
+			return 3.0
+	return 2.0
 
 static func _priorita(m, c: String) -> float:
 	var S: Dictionary = m.S

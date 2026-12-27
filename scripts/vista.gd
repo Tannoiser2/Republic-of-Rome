@@ -33,6 +33,10 @@ static func fai(m: Motore) -> Dictionary:
 					luogo = "con il dittatore"
 			"prigione": luogo = "prigioniero"
 			"ribelle": luogo = "RIBELLE"
+		if luogo == "" and k == S.get("pontefice", ""):
+			luogo = "Pontefice"
+		elif luogo == "" and s.get("sacerdote", false):
+			luogo = "sacerdote"
 		v.sen.append({"k": k, "n": s.n, "carta": s.carta, "fam": s.fam, "f": s.f, "dove": s.dove, "luogo": luogo, "uff": s.uff, "mil": s.mil, "ora": s.ora, "lea": s.lea, "inf": s.inf, "pop": s.pop,
 			"cav": s.cav, "tes": s.tes, "exc": s.exc, "corr": s.corr or not s.corrotte.is_empty(), "conc": s.conc, "leg": m.n_leg("g:" + k), "flo": m.n_flo("g:" + k), "voti": m.voti(k)})
 	v.foro_sen = S.foro_sen.map(func(k): return {"k": k, "n": S.sen[k].n, "carta": S.sen[k].carta, "inf": S.sen[k].inf, "ora": S.sen[k].ora, "lea": S.sen[k].lea, "tes": S.sen[k].tes})

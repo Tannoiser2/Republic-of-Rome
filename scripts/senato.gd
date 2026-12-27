@@ -33,6 +33,9 @@ func fase() -> void:
 		await m.gioca_carte(f, "senato")
 	await consoli()
 	if S.fine: return
+	if m.avanzate():
+		await pontefice()
+		await sacerdote()
 	await dittatore()
 	await assassinii()
 	if S.fine: return
@@ -89,6 +92,8 @@ func vota(p: Dictionary, proponente: int, tribuno := false) -> bool:
 			o.append({"t": "Astensione", "v": "ast"})
 		if vetabile and _ha_tribuno(f) and f != proponente:
 			o.append({"t": "Veto con un Tribuno", "d": "La proposta è annullata", "v": "veto"})
+		if vetabile and f != proponente and _pontefice_di(f) != "" and p.tipo != "pontefice_revoca":
+			o.append({"t": "Veto del Pontefice Massimo", "d": "Una volta per Senato, senza Tribuno", "v": "veto_pm"})
 		var soldi := 0
 		for k in m.in_roma(f):
 			soldi += S.sen[k].tes
@@ -97,6 +102,13 @@ func vota(p: Dictionary, proponente: int, tribuno := false) -> bool:
 			o.append({"t": "No, e compro voti", "v": "no+"})
 		var stato := "Finora %d sì e %d no." % [si, no]
 		var v: String = await m.scegli(f, "voto", p.t, stato + " " + p.get("s", ""), o, {"proposta": p, "si": si, "no": no})
+		if v == "veto_pm":
+			S.aula.pm_veto = true
+			S.aula.voti[f] = "veto"
+			m.nota("Il Pontefice Massimo %s pone il veto!" % m.nome(S.pontefice), "veto")
+			S.aula.proposta = null
+			IA.ricorda(m, proponente, f, -2)
+			return false
 		if v == "veto":
 			_usa_tribuno(f)
 			m.nota("I %s pongono il veto con un Tribuno!" % m.nome_f(f), "veto")
@@ -125,7 +137,7 @@ func vota(p: Dictionary, proponente: int, tribuno := false) -> bool:
 			compra = await m.numero(f, "compra", "Quanti voti compri?", "Ogni talento dei tuoi senatori a Roma vale un voto.", 0, soldi)
 			_paga_voti(f, compra)
 			v = v.trim_suffix("+")
-		var tot: int = vf + extra + compra
+		var tot: int = vf + extra + compra + voti_religiosi(f, p.tipo)
 		S.aula.voti[f] = v
 		if v == "si":
 			si += tot
@@ -141,6 +153,18 @@ func vota(p: Dictionary, proponente: int, tribuno := false) -> bool:
 			var pen: int = m.LEGGI_AGRARIE[int(p.liv)].contro
 			for k in m.in_roma(f):
 				S.sen[k].pop = maxi(-9, S.sen[k].pop - pen)
+	if p.tipo == "processo" and p.get("avvocato", "") != "" and S.sen.has(p.avvocato) and S.sen.has(p.get("accusatore", "")):
+		var dd: Array = m.dadi(2)
+		S.dado = dd
+		var mod: int = S.sen[p.avvocato].ora - S.sen[p.accusatore].ora
+		if S.sen[p.avvocato].sta != "" and m.C[S.sen[p.avvocato].sta].dote == "cicerone": mod += 2
+		if S.sen[p.accusatore].sta != "" and m.C[S.sen[p.accusatore].sta].dote == "cicerone": mod -= 2
+		var r: int = clampi(dd[0] + dd[1] + mod, 2, 12)
+		var tv: int = {2: -20, 3: -16, 4: -12, 5: -8, 6: -4, 7: 0, 8: 4, 9: 8, 10: 12, 11: 16, 12: 20}[r]
+		if tv > 0: no += tv
+		else: si -= tv
+		p.dibattuto = true
+		m.nota("Dibattimento: %s difende contro %s (%d) = %+d voti per l'accusato" % [m.nome(p.avvocato), m.nome(p.accusatore), r, tv], "processo")
 	var ok := si > no
 	m.nota("%s: %d sì, %d no" % ["Approvata" if ok else "Respinta", si, no], "esito")
 	S.aula.proposta = null
@@ -348,6 +372,66 @@ func censore() -> void:
 	m.nota("%s è Censore (+5 Influenza)" % m.nome(eletto), "ufficio")
 	m.controlla_cfl_automatico()
 
+# ================================================================ Pontefice Massimo (2.01, regola avanzata)
+func pontefice() -> void:
+	var pm: String = S.get("pontefice", "")
+	if pm != "" and S.sen.has(pm) and S.sen[pm].dove != "morto" and not S.sen[pm].rib:
+		return
+	var el = m.in_roma().filter(func(k): return S.sen[k].f >= 0)
+	if el.is_empty():
+		return
+	var eletto := ""
+	for prova in 4:
+		var lib = el.filter(func(k): return not fatte.has("pontefice|" + k))
+		if lib.is_empty():
+			break
+		var o := []
+		for k in lib:
+			o.append({"t": m.nome(k), "d": "%s · INF %d ORA %d" % [m.nome_f(S.sen[k].f), S.sen[k].inf, S.sen[k].ora], "c": S.sen[k].carta, "v": k, "sen": k})
+		var k: String = await m.scegli(f_pres(), "pontefice", "Proponi il Pontefice Massimo", "Carica a vita: +5 Influenza, nomina i sacerdoti, un veto a ogni Senato senza Tribuno e voti doppi sulle proposte di guerra.", o)
+		if await vota({"tipo": "pontefice", "t": "Pontefice Massimo: %s" % m.nome(k), "cand": k, "firma": "pontefice|" + k}, f_pres()):
+			eletto = k
+			break
+	if eletto == "":
+		return
+	S.pontefice = eletto
+	S.sen[eletto].inf += 5
+	m.nota("%s è Pontefice Massimo (+5 Influenza)" % m.nome(eletto), "ufficio")
+	m.controlla_cfl_automatico()
+## ogni Senato il Pontefice nomina un sacerdote (+1 Influenza, +1 voto sulle proposte di guerra)
+func sacerdote() -> void:
+	var pm: String = S.get("pontefice", "")
+	if pm == "" or not S.sen.has(pm) or S.sen[pm].dove != "roma":
+		return
+	var o := [{"t": "Nessuna nomina", "v": ""}]
+	for k in m.in_roma():
+		if k != pm and not S.sen[k].get("sacerdote", false):
+			o.append({"t": m.nome(k), "d": m.nome_f(S.sen[k].f), "c": S.sen[k].carta, "v": k, "sen": k})
+	if o.size() == 1:
+		return
+	var k: String = await m.scegli(S.sen[pm].f, "sacerdote", "Un nuovo sacerdote", "Il Pontefice Massimo nomina un sacerdote: +1 Influenza e un voto in più sulle proposte di guerra.", o)
+	if k == "":
+		return
+	S.sen[k].sacerdote = true
+	S.sen[k].inf += 1
+	m.nota("%s diventa sacerdote (+1 Influenza)" % m.nome(k), "ufficio")
+## voti in più sulle proposte di guerra: il Pontefice raddoppia i suoi, ogni sacerdote +1
+func voti_religiosi(f: int, tipo: String) -> int:
+	if not m.avanzate() or not tipo in ["guerra", "rinforzo", "richiama"]:
+		return 0
+	var t := 0
+	for k in m.in_roma(f):
+		if k == S.get("pontefice", ""):
+			t += m.voti(k)
+		if S.sen[k].get("sacerdote", false):
+			t += 1
+	return t
+func _pontefice_di(f: int) -> String:
+	var pm: String = S.get("pontefice", "")
+	if m.avanzate() and pm != "" and S.sen.has(pm) and S.sen[pm].f == f and S.sen[pm].dove == "roma" and not S.aula.get("pm_veto", false):
+		return pm
+	return ""
+
 # ================================================================ processi (1.09.41)
 func processi() -> void:
 	var cen: String = m.ufficio("censore")
@@ -404,7 +488,22 @@ func processi() -> void:
 		if v[0] == "minore": minori += 1
 		else: maggiore = true
 		var p := {"tipo": "processo", "t": "%s processo a %s" % ["Grande" if v[0] == "maggiore" else "Piccolo", m.nome(acc)], "accusato": acc, "accusatore": accusatore, "grado": v[0], "extra": {S.sen[acc].f: S.sen[acc].inf}, "firma": "proc|" + acc + v[2]}
+		if m.avanzate():
+			var oa := [{"t": "Si difende da solo", "c": S.sen[acc].carta, "v": acc, "sen": acc}]
+			for x in m.in_roma(S.sen[acc].f):
+				if x != acc and x != cen and x != accusatore:
+					oa.append({"t": m.nome(x), "d": "ORA %d contro %d dell'accusatore" % [S.sen[x].ora, S.sen[accusatore].ora], "c": S.sen[x].carta, "v": x, "sen": x})
+			p.avvocato = await m.scegli(S.sen[acc].f, "avvocato", "Chi difende %s?" % m.nome(acc), "L'avvocato tira 2d6 + la sua Oratoria - quella dell'accusatore: da -20 a +20 voti per l'accusato. Se vince guadagna 3 Influenza, se perde ne perde 3.", oa, {"accusato": acc})
 		var colpevole: bool = await vota(p, S.sen[cen].f, true)
+		if m.avanzate() and p.get("dibattuto", false) and S.sen.has(p.avvocato) and p.avvocato != acc:
+			if colpevole:
+				S.sen[p.avvocato].inf = maxi(0, S.sen[p.avvocato].inf - 3)
+				m.nota("L'avvocato %s perde 3 Influenza" % m.nome(p.avvocato))
+			else:
+				S.sen[p.avvocato].inf += 3
+				m.nota("L'avvocato %s guadagna 3 Influenza" % m.nome(p.avvocato))
+		if m.avanzate() and p.get("dibattuto", false) and not colpevole and S.sen.has(accusatore):
+			S.sen[accusatore].inf = maxi(0, S.sen[accusatore].inf - 3)
 		if not S.sen.has(acc) or S.sen[acc].dove == "morto":
 			continue
 		if colpevole:

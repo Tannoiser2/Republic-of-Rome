@@ -198,14 +198,23 @@ func _prepara(q: String) -> void:
 		UI.metti(c, e, Rect2(mx, y + 46, 520, 70))
 		y += 140
 	UI.metti(c, UI.testo("Scenario", 26), Rect2(mx, y, w, 40))
-	var SC := [["antica", "Repubblica Antica", "264 a.C."], ["mezzo", "Repubblica di Mezzo", "146 a.C."], ["tarda", "Repubblica Tarda", "88 a.C."]]
-	var bw: float = minf(420.0, (w - 40) / 3.0)
-	for i in 3:
+	var SC := [["antica", "Repubblica Antica · 264 a.C."], ["mezzo", "Repubblica di Mezzo · 146 a.C."], ["tarda", "Repubblica Tarda · 88 a.C."],
+		["estesa", "Partita lunga: dall'Antica alla Tarda"], ["estesa_mezzo", "Partita lunga: dalla Mezzo alla Tarda"], ["alternativa", "Storia alternativa"]]
+	var bw: float = minf(460.0, (w - 40) / 3.0)
+	for i in SC.size():
 		var sc: String = SC[i][0]
-		UI.metti(c, UI.bottone_chiaro("%s · %s" % [SC[i][1], SC[i][2]], func():
+		UI.metti(c, UI.bottone_chiaro(SC[i][1], func():
 			scelte.scenario = sc
-			_prepara(modo), 22, str(scelte.get("scenario", "antica")) == sc), Rect2(mx + i * (bw + 20), y + 46, bw, 66))
-	y += 130
+			_prepara(modo), 21, str(scelte.get("scenario", "antica")) == sc), Rect2(mx + (i % 3) * (bw + 20), y + 46 + (i / 3) * 78, bw, 66))
+	y += 210
+	if q != "solo":
+		UI.metti(c, UI.testo("Regole avanzate (Pontefice Massimo e sacerdoti, avvocati nei processi, leggi votate in Senato)", 24), Rect2(mx, y, w, 36))
+		for i in 2:
+			var av: bool = i == 1
+			UI.metti(c, UI.bottone_chiaro("Sì" if av else "No", func():
+				scelte.avanzate = av
+				_prepara(modo), 22, bool(scelte.get("avanzate", false)) == av), Rect2(mx + i * 160, y + 40, 140, 60))
+		y += 116
 	UI.metti(c, UI.testo("Ritmo delle fazioni artificiali", 26), Rect2(mx, y, w, 40))
 	var R := [["Calmo", 1.5], ["Normale", 1.0], ["Svelto", .45]]
 	for i in 3:
@@ -238,6 +247,13 @@ func _comincia() -> void:
 	_salva_scelte()
 	posti = []
 	if modo == "ia" or (modo == "solo" and int(scelte.get("umani", 1)) == 1):
+		var sc: String = str(scelte.get("scenario", "antica"))
+		if Guida.SCENARI.has(sc):
+			_intro = Guida.SCENARI[sc]
+			_intro_fine = _avvia_partita
+			_gpag = 0
+			_apri_guida_iniziale()
+			return
 		_avvia_partita()
 		return
 	if not rete.web:
@@ -331,7 +347,7 @@ func _avvia_partita() -> void:
 		gg[i].col = i
 	_nuovo_codice()
 	m = _nuovo_motore()
-	m.nuova({"modo": modo, "scenario": str(scelte.get("scenario", "antica"))}, gg)
+	m.nuova({"modo": modo, "scenario": str(scelte.get("scenario", "antica")), "avanzate": bool(scelte.get("avanzate", false)) and modo != "solo"}, gg)
 	m.prepara_scenario()
 	if modo == "solo":
 		_rinomina_neutrali()
@@ -746,13 +762,15 @@ func _regole() -> void:
 			_pag += 1
 			_regole(), 22), Rect2(x + w - 200, by, 200, 58))
 var _gpag := 0
+var _intro: Array = []
+var _intro_fine := Callable()
 func _apri_guida_iniziale() -> void:
 	finestra = "guida0"
 	schermata = "tutorial0"
 	var c := _pagina()
 	var W := _dim().x
 	var H := _dim().y
-	var P: Array = Guida.INTRO
+	var P: Array = Guida.INTRO if _intro.is_empty() else _intro
 	_gpag = clampi(_gpag, 0, P.size() - 1)
 	var pg: Dictionary = P[_gpag]
 	var f := UI.pannello(c, Rect2(30, 24, W - 60, H - 48), UI.foglio(12, 0, Color(UI.PERG, .97), UI.ORO, 4))
@@ -777,7 +795,11 @@ func _apri_guida_iniziale() -> void:
 	UI.metti(f, UI.bottone("Si comincia!" if ult else "Avanti", func():
 		if ult:
 			_gpag = 0
-			_parti_tutorial()
+			if _intro.is_empty():
+				_parti_tutorial()
+			else:
+				_intro = []
+				_intro_fine.call()
 		else:
 			_gpag += 1
 			_apri_guida_iniziale(), 26), Rect2(x + w - 260, by, 260, 66))

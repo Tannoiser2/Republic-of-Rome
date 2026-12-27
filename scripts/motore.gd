@@ -194,13 +194,33 @@ func _crea_senatore(cid: String) -> String:
 		"uff": "", "exc": false, "corr": false, "magg": false, "conc": [], "cmd": "", "rib": false, "prig": false, "corrotte": []}
 	return k
 
+func avanzate() -> bool:
+	return bool(S.get("cfg", {}).get("avanzate", false))
 func scenario() -> String:
 	return S.get("cfg", {}).get("scenario", "antica")
-## numero di fedeltà delle legioni a un ribelle (1.13): 5 Antica, 4 Mezzo, 3 Tarda
+## l'era in corso: nello scenario esteso cambia quando si pesca la prima carta del mazzo nuovo,
+## in quello di storia alternativa al turno 8 e al turno 16
+func era() -> String:
+	match scenario():
+		"mezzo": return "mr"
+		"tarda": return "lr"
+		"estesa", "estesa_mezzo": return S.get("era", "er" if scenario() == "estesa" else "mr")
+		"alternativa": return "lr" if S.turno >= 16 else ("mr" if S.turno >= 8 else "er")
+	return "er"
+## numero di fedeltà delle legioni a un ribelle (1.11.31): 5 Antica, 4 Mezzo, 3 Tarda
 func fedelta() -> int:
-	return {"antica": 5, "mezzo": 4, "tarda": 3}.get(scenario(), 5)
+	return {"er": 5, "mr": 4, "lr": 3}[era()]
 func tabella_eventi() -> Dictionary:
-	return TAB_ERE[{"antica": "er", "mezzo": "mr", "tarda": "lr"}.get(scenario(), "er")]
+	return TAB_ERE[era()]
+## nello scenario esteso la prima carta di un mazzo nuovo fa cambiare era
+func controlla_era(cid: String) -> void:
+	if not scenario() in ["estesa", "estesa_mezzo"]:
+		return
+	var e: String = C[cid].get("era", "er")
+	var ordine := ["er", "mr", "lr"]
+	if ordine.find(e) > ordine.find(era()):
+		S.era = e
+		nota("Si pesca la prima carta della %s: cambiano la tabella degli eventi e la fedeltà delle legioni" % ("Repubblica di Mezzo" if e == "mr" else "Repubblica Tarda"), "fase")
 func _carte_era(era: String) -> Array:
 	var L := []
 	for k in C:
@@ -214,6 +234,9 @@ func prepara_scenario() -> void:
 	match scenario():
 		"mezzo": _prepara_mezzo()
 		"tarda": _prepara_tarda()
+		"estesa": _prepara_estesa(true)
+		"estesa_mezzo": _prepara_estesa(false)
+		"alternativa": _prepara_alternativa()
 		_: _prepara_antica()
 	_console_provvisorio()
 
@@ -281,6 +304,53 @@ func _prepara_tarda() -> void:
 	_legioni(8)
 	_province_iniziali(["p14", "p11", "p13", "p09", "p10", "p06"], true)
 	_province_iniziali(["p07", "p04", "p12", "p01", "p02"], false, true)
+
+## Scenario esteso (3.04): si prepara il primo mazzo come nel suo scenario, gli altri si mettono sotto;
+## la Fine dell'era va fra le ultime 10 carte della Repubblica Tarda
+func _prepara_estesa(da_antica: bool) -> void:
+	var er := _carte_era("er")
+	var mr := _carte_era("mr")
+	var lr := _carte_era("lr")
+	lr.erase("lr14")
+	_mescola(lr)
+	var fondo: Array = lr.slice(0, 10)
+	fondo.append("lr14")
+	_mescola(fondo)
+	var sopra_lr: Array = lr.slice(10)
+	if da_antica:
+		er.erase("er03")
+		_metti_guerra("er03", "inattiva")
+		er = _dai_famiglie(er, [], 3)
+		_mescola(er)
+		er = _dai_mani(er)
+		_mescola(mr)
+		S.mazzo = fondo + sopra_lr + mr + er
+	else:
+		var fam_er := er.filter(func(k): return C[k].t == "fam")
+		mr = _dai_famiglie(mr, fam_er, 4)
+		mr.append_array(er.filter(func(k): return C[k].t == "conc"))
+		var altre := er.filter(func(k): return C[k].t in ["intr", "legge"])
+		_mescola(altre)
+		mr.append_array(altre.slice(0, 6))
+		_mescola(mr)
+		mr = _dai_mani(mr)
+		S.mazzo = fondo + sopra_lr + mr
+		_legioni(6)
+		_province_iniziali(["p14", "p11", "p13", "p09", "p10", "p06"], false)
+
+## Storia alternativa (3.05): i tre mazzi mescolati insieme, la Fine dell'era fra le ultime 12 carte
+func _prepara_alternativa() -> void:
+	var tutte := _carte_era("er") + _carte_era("mr") + _carte_era("lr")
+	tutte.erase("lr14")
+	tutte.erase("er03")
+	_metti_guerra("er03", "inattiva")
+	tutte = _dai_famiglie(tutte, [], 3)
+	_mescola(tutte)
+	tutte = _dai_mani(tutte)
+	var fondo: Array = tutte.slice(0, 11)
+	fondo.append("lr14")
+	_mescola(fondo)
+	S.mazzo = fondo + tutte.slice(11)
 
 ## distribuisce le famiglie (quelle del mazzo più le extra), restituisce il mazzo con le rimanenti
 func _dai_famiglie(mazzo: Array, extra: Array, n: int) -> Array:
@@ -353,7 +423,7 @@ func _console_provvisorio() -> void:
 			break
 
 func carta_fazione(k: String) -> bool:
-	return C[k].t in ["sta", "conc", "intr", "legge"]
+	return C[k].t in ["sta", "conc", "intr", "legge"] or k == "lr13"
 func _gettoni() -> Array:
 	var g := []
 	for i in range(1, 31):
@@ -529,6 +599,8 @@ func mil_comandante(k: String) -> int:
 		var mh := ufficio("magister")
 		if mh != "" and not S.sen[mh].prig:
 			m += S.sen[mh].mil
+	if S.get("cleopatra", "") == k and S.guerre.has("lr07"):
+		m += 3
 	return m
 ## forza di un esercito romano: legioni (veterane doppie) + MIL del comandante, che non supera le legioni
 func forza_attacco(k: String, mare: bool) -> int:
@@ -578,6 +650,9 @@ func _avvio() -> void:
 	match scenario():
 		"mezzo": nota("Inizia la Repubblica di Mezzo (dal 146 a.C.): sei legioni e le prime province", "fase")
 		"tarda": nota("Inizia la Repubblica Tarda (dall'88 a.C.): otto legioni, undici province e le leggi della Repubblica di Mezzo già in vigore", "fase")
+		"estesa": nota("Inizia la partita lunga: dalla Repubblica Antica alla Tarda, i mazzi si susseguono", "fase")
+		"estesa_mezzo": nota("Inizia la partita lunga dalla Repubblica di Mezzo alla Tarda", "fase")
+		"alternativa": nota("Storia alternativa: i tre mazzi sono mescolati insieme, l'era avanza al turno 8 e al turno 16", "fase")
 		_: nota("Inizia la Repubblica Antica: 1ª Guerra Punica tra le guerre inattive", "fase")
 	for f in giro():
 		await scegli_capo(f, true)
@@ -682,7 +757,10 @@ func gioca_carte(f: int, quando: String) -> void:
 				S.sen[v[2]].conc.append(v[1])
 				nota("%s riceve la concessione %s" % [nome(v[2]), C[v[1]].n], "concessione")
 			"legge":
-				await promulga(f, v[1])
+				if avanzate():
+					await proponi_legge(f, v[1])
+				else:
+					await promulga(f, v[1])
 			"abroga_acilia":
 				S.f[f].mano.erase(v[1])
 				S.scarti.append(v[1])
@@ -703,6 +781,35 @@ func gioca_carte(f: int, quando: String) -> void:
 				S.scarti.append(v[1])
 				S.sen[v[2]].guardia = true
 				nota("%s assolda una guardia del corpo" % nome(v[2]), "carta")
+
+## Regola avanzata 2.06: la legge va votata, con un promotore (+3 Influenza) e un co-promotore (+1)
+func proponi_legge(f: int, cid: String) -> void:
+	var L: Array = in_roma(f)
+	if L.size() < 2:
+		L = in_roma().filter(func(k): return S.sen[k].f >= 0)
+	if L.size() < 2:
+		return
+	var o := []
+	for k in L:
+		o.append({"t": nome(k), "d": "%s · ORA %d" % [nome_f(S.sen[k].f), S.sen[k].ora], "c": S.sen[k].carta, "v": k, "sen": k})
+	var sel: Array = await chiedi(f, {"q": "promotori_legge", "k": "multi", "t": "Promotori della %s" % C[cid].n, "s": "Il primo scelto è il promotore (+3 Influenza se passa), il secondo il co-promotore (+1).", "o": o, "min": 2, "max": 2, "carta": cid})
+	if sel.size() < 2:
+		return
+	var a: String = o[int(sel[0])].v
+	var b: String = o[int(sel[1])].v
+	for x in [a, b]:
+		if S.sen[x].f != f and not await si_no(S.sen[x].f, "promotore_ok", "%s promuove la %s?" % [nome(x), C[cid].n], "I %s chiedono al tuo senatore di promuovere una legge." % nome_f(f), {"sen": x}):
+			nota("%s rifiuta di promuovere la legge" % nome(x))
+			return
+	S.f[f].mano.erase(cid)
+	if await senato_obj.vota({"tipo": "legge", "t": "%s (promotori %s e %s)" % [C[cid].n, nome(a), nome(b)], "legge": cid, "vetabile": false, "firma": "legge|" + cid}, f, true):
+		S.f[f].mano.append(cid)
+		await promulga(f, cid)
+		if S.sen.has(a): S.sen[a].inf += 3
+		if S.sen.has(b): S.sen[b].inf += 1
+		nota("%s +3 e %s +1 Influenza per la legge" % [nome(a), nome(b)])
+	else:
+		nota("La %s è respinta ed esce dal gioco" % C[cid].n, "legge")
 
 ## una legge si può promulgare se le sue condizioni sono vere
 func legge_giocabile(cid: String) -> bool:
@@ -773,6 +880,8 @@ func morte(k: String, motivo: String) -> void:
 		await ribellione_fallita()
 	if S.cfl == k:
 		S.cfl = ""
+	if S.get("pontefice", "") == k:
+		S.pontefice = ""
 	for c in s.conc:
 		S.foro_conc.append(c)
 	s.conc = []
@@ -886,6 +995,11 @@ func fase_rendite() -> void:
 					s.corrotte.append(c)
 		s.tes += r
 		entr[s.f] += r
+	var pmk: String = S.get("pontefice", "")
+	if avanzate() and pmk != "" and S.sen.has(pmk) and S.sen[pmk].dove != "morto" and not S.sen[pmk].rib:
+		var dx: int = d6()
+		S.sen[pmk].tes += dx
+		nota("Il Pontefice Massimo %s raccoglie %d talenti" % [nome(pmk), dx])
 	# guardie del corpo palesi: 1 talento e 1 Popolarità a turno
 	for k in vivi():
 		var s: Dictionary = S.sen[k]
@@ -1149,12 +1263,16 @@ func fase_combattimento() -> void:
 
 # ================================================================ VII. RIVOLUZIONE
 func fase_rivoluzione() -> void:
+	await scambi()
 	for f in giro():
 		await gioca_carte(f, "rivoluzione")
 	for f in giro():
 		while S.f[f].mano.size() > 5:
 			var o := []
+			var solo_leggi: bool = S.f[f].mano.all(func(x): return C[x].t == "legge")
 			for c in S.f[f].mano:
+				if avanzate() and C[c].t == "legge" and not solo_leggi:
+					continue
 				o.append({"t": C[c].n, "c": c, "v": c})
 			var c: String = await scegli(f, "scarta", "Troppe carte in mano", "Puoi tenere al massimo 5 carte: scegline una da scartare.", o)
 			S.f[f].mano.erase(c)
@@ -1162,6 +1280,38 @@ func fase_rivoluzione() -> void:
 	await Combattimento.dichiarazioni(self)
 	if S.cfl != "" and not S.fine and S.sen[S.cfl].dove != "morto":
 		fine_partita(S.sen[S.cfl].f, "%s è Console a vita e sopravvive: i %s vincono." % [nome(S.cfl), nome_f(S.sen[S.cfl].f)])
+
+## Scambio di carte (1.11.2): ogni fazione può vendere una carta della mano a un'altra per talenti della sua cassa
+func scambi() -> void:
+	for f in giro():
+		if S.f[f].mano.is_empty() or vivi(f).is_empty():
+			continue
+		var o := [{"t": "Nessuno scambio", "v": []}]
+		for c in S.f[f].mano:
+			for g in S.f.size():
+				if g == f or vivi(g).is_empty():
+					continue
+				o.append({"t": "Offri %s ai %s" % [C[c].n, nome_f(g)], "d": "nella loro cassa: %d talenti" % S.f[g].tesoro, "c": c, "v": [c, g]})
+		var v: Array = await scegli(f, "scambio", "Scambio di carte", "Puoi offrire una carta della tua mano a un'altra fazione in cambio di talenti della sua cassa.", o)
+		if v.is_empty():
+			continue
+		var c: String = v[0]
+		var g: int = v[1]
+		var prezzo: int = await numero(f, "scambio_prezzo", "Quanto chiedi?", "Talenti dalla cassa dei %s per %s." % [nome_f(g), C[c].n], 0, maxi(0, int(S.f[g].tesoro)), {"carta": c, "a": g})
+		var ok: bool = await si_no(g, "scambio_ok", "I %s ti offrono %s" % [nome_f(f), C[c].n], "Per %d talenti della tua cassa. Accetti?" % prezzo, {"carta": c, "da": f, "prezzo": prezzo})
+		if ok and S.f[f].mano.has(c) and int(S.f[g].tesoro) >= prezzo:
+			S.f[f].mano.erase(c)
+			S.f[g].mano.append(c)
+			S.f[g].tesoro -= prezzo
+			S.f[f].tesoro += prezzo
+			nota("I %s vendono una carta ai %s per %d talenti" % [nome_f(f), nome_f(g), prezzo], "carta")
+			IA.ricorda(self, g, f, 1)
+			IA.ricorda(self, f, g, 1)
+		else:
+			nota("I %s rifiutano lo scambio proposto dai %s" % [nome_f(g), nome_f(f)], "carta")
+			if not S.has("scambi_no"):
+				S.scambi_no = {}
+			S.scambi_no["%s|%d" % [c, g]] = S.turno
 
 # ================================================================ guerra civile e fine
 func ribellione_fallita() -> void:

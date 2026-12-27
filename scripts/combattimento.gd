@@ -8,6 +8,8 @@ static func battaglia(m, k: String, cid: String, usati: Dictionary, combattute: 
 	if not S.guerre.has(cid) or S.sen[k].dove != "campo":
 		return
 	var g: Dictionary = S.guerre[cid]
+	if cid == "lr07":
+		await cleopatra(m, k)
 	if m.n_flo(loc) < m.appoggio(cid):
 		m.nota("%s non ha abbastanza flotte di appoggio e non combatte" % m.nome(k))
 		return
@@ -27,6 +29,30 @@ static func battaglia(m, k: String, cid: String, usati: Dictionary, combattute: 
 		combattute[cid] = m.n_leg("g:" + k) > 0 and m.n_flo("g:" + k) >= m.appoggio(cid) and S.sen[k].dove == "campo"
 	else:
 		combattute[cid] = true
+
+## Cleopatra VII: chi la tiene in mano la gioca prima della battaglia contro la Guerra Alessandrina
+static func cleopatra(m, k: String) -> void:
+	var S: Dictionary = m.S
+	if S.has("cleopatra"):
+		return
+	for f in m.giro():
+		if not S.f[f].mano.has("lr13"):
+			continue
+		var o := [{"t": "Tienila in mano", "v": ""}, {"t": "Con %s" % m.nome(k), "d": "+3 Militare finché dura la guerra, %s riceve 50 talenti e perde 5 Popolarità" % m.nome(k), "c": "lr13", "v": "roma"}, {"t": "Con l'Egitto", "d": "Cleopatra diventa un capo nemico: +3 alla Guerra Alessandrina", "c": "lr13", "v": "egitto"}]
+		var v: String = await m.scegli(f, "cleopatra", "Cleopatra VII", "%s sta per affrontare la Guerra Alessandrina. Puoi giocare Cleopatra." % m.nome(k), o, {"sen": k})
+		if v == "":
+			continue
+		S.f[f].mano.erase("lr13")
+		if v == "roma":
+			S.cleopatra = k
+			S.sen[k].tes += 50
+			S.sen[k].pop = maxi(-9, S.sen[k].pop - 5)
+			m.nota("Cleopatra si allea con %s: +3 Militare, 50 talenti e uno scandalo a Roma (-5 Popolarità)" % m.nome(k), "guerra")
+		else:
+			S.cleopatra = "egitto"
+			S.guerre.lr07.capi.append("lr13")
+			m.nota("Cleopatra guida l'Egitto contro Roma (+3)", "guerra")
+		return
 
 static func _annulla(m, k: String, cid: String) -> bool:
 	var s: Dictionary = m.S.sen[k]
@@ -222,6 +248,9 @@ static func vinci_guerra(m, cid: String, k: String) -> void:
 			m.nota("%s trova rifugio" % m.C[l].n)
 		else:
 			S.capi_curia.append(l)
+	if cid == "lr07":
+		S.erase("cleopatra")
+		S.capi_curia.erase("lr13")
 	S.guerre.erase(cid)
 	S.ordine_guerre.erase(cid)
 	S.scarti.append(cid)

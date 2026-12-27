@@ -6,6 +6,9 @@ Versione digitale in italiano di **The Republic of Rome** (Richard Berthold, Don
 
 ## Cosa c'è
 
+- Le partite lunghe (dall'Antica alla Tarda, dalla Mezzo alla Tarda) e la storia alternativa, come nel regolamento (3.04, 3.05).
+- Regole avanzate attivabili: Pontefice Massimo con i sacerdoti, avvocati nei processi, leggi votate in Senato.
+- Scambio di carte fra fazioni nella Rivoluzione (in cambio di talenti della cassa); Cleopatra VII si tiene in mano e si gioca prima della battaglia contro la Guerra Alessandrina.
 - I tre scenari del regolamento: **Repubblica Antica** (264 a.C.), **Repubblica di Mezzo** (146 a.C.) e **Repubblica Tarda** (88 a.C.), ognuno con il suo mazzo, le famiglie, le legioni, le province iniziali, la tabella degli eventi e la fedeltà delle legioni ai ribelli.
 - Il gioco base completo: Mortalità, Rendite, Foro, Popolazione, Senato (consoli, dittatore, censore, processi, governatori, concessioni, leggi agrarie, eserciti, Console a vita, assassinii), Combattimento e Rivoluzione con la marcia su Roma.
 - Tutte le carte si giocano: leggi (Calpurnia, Acilia, Servilia, Riforme militari, La tradizione si erode, Gabinia, Manilia, Vatinia, Giulia, Plauzia Papiria), intrighi (Tribuno, Assassino, Guardie del corpo, Concussione, Assassinio di un Tribuno, Folla incitata, Traffico di influenze, Seduzione, Ricatto, Proscrizione), lasciti di Pergamo, Bitinia e Tolomeo Apione, Congiura di Catilina.
@@ -20,14 +23,13 @@ Versione digitale in italiano di **The Republic of Rome** (Richard Berthold, Don
 
 - Gli assassinii si tentano dopo l'elezione dei consoli, prima di un voto per il Console a vita e alla chiusura del Senato.
 - Le fazioni votano a turno dopo chi propone; chi propone vota per ultimo.
-- Niente scambio di carte fra giocatori nella Rivoluzione.
+- Lo scambio di carte nella Rivoluzione è una vendita: una carta della mano per talenti della cassa di chi la compra.
 - Dopo dieci coppie di consoli respinte si nomina la coppia più influente; dopo sei proposte respinte per censore o governatore si nomina il primo candidato rimasto.
 - Il grano in tempo di siccità si raddoppia solo se il senatore resta con Popolarità almeno 2.
 - Nel solitario le neutrali usano il Senato normale (con voti e trattative) invece della Coalizione di governo delle schede ufficiali.
 - Le leggi si promulgano all'inizio del Senato (il regolamento dice «in qualsiasi momento del Senato»).
-- Cleopatra VII entra come capo della Guerra Alessandrina, senza l'uso alternativo dalla mano.
 - Nelle preparazioni della Mezzo e della Tarda le province iniziali vanno al senatore meno influente di ogni fazione, con una durata a caso fra 1 e 3 turni.
-- Le regole avanzate (Pontefice Massimo, guerre provinciali, governatori ribelli, avvocati) non ci sono: gli eventi che le riguardano non hanno effetto.
+- Delle regole avanzate non ci sono le guerre provinciali, i governatori ribelli e lo scioglimento delle legioni (servirebbero i dati delle forze provinciali, che le carte non riportano); gli eventi che le riguardano non hanno effetto. Il Pontefice Massimo non si può revocare con il voto dei due terzi; l'avvocato si sceglie fra i senatori della propria fazione.
 
 ## Com'è fatto
 

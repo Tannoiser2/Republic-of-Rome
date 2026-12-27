@@ -39,7 +39,7 @@ func iniziativa(f: int) -> void:
 	if t[0] + t[1] == 7:
 		var e: Array = m.dadi(3)
 		S.dado = e
-		await evento(m.TAB_EVENTI[e[0] + e[1] + e[2]])
+		await evento(m.tabella_eventi()[e[0] + e[1] + e[2]])
 	elif not S.mazzo.is_empty():
 		await pesca(f, S.mazzo.pop_back())
 	if S.fine:
@@ -84,11 +84,48 @@ func pesca(f: int, cid: String) -> void:
 		"capo":
 			arriva_capo(cid)
 		"evf":
-			S.eventi["pergamo"] = 1
-			m.nota("Lascito di Pergamo: lo Stato riceve 50 talenti se il Console sul campo va a ritirarlo con 3 legioni e 3 flotte", "evento")
+			match c.k:
+				"pergamo":
+					S.eventi["pergamo"] = 1
+					m.nota("Lascito di Pergamo: lo Stato riceve 50 talenti se il Console sul campo va a ritirarlo con 3 legioni e 3 flotte", "evento")
+				"bitinia":
+					if S.prov.has("p03"):
+						m.nota("Lascito di Bitinia: la Bithynia è già una provincia, la carta si scarta", "evento")
+					else:
+						S.eventi["bitinia"] = 1
+						m.nota("Lascito di Bitinia: lo Stato riceve 35 talenti se il Console sul campo va a ritirarlo con 3 legioni e 3 flotte", "evento")
+				"apione":
+					if S.prov.has("p05"):
+						m.nota("Lascito di Tolomeo Apione: Creta et Cyrenaica è già una provincia", "evento")
+					else:
+						m.nota("Lascito di Tolomeo Apione: Roma eredita Creta et Cyrenaica", "evento")
+						crea_provincia("p05")
+				"catilina":
+					await catilina()
+			S.scarti.append(cid)
 		"fine":
 			S.era_finita = true
 			m.nota("Fine dell'era! La partita finisce con questa fase del Foro.", "fine")
+
+## 2ª Congiura di Catilina: l'HRAO nomina la fazione colpevole
+func catilina() -> void:
+	var S: Dictionary = m.S
+	var h: String = m.hrao()
+	if h == "" or S.sen[h].f < 0:
+		return
+	var fh: int = S.sen[h].f
+	var o := []
+	for g in S.f.size():
+		if g != fh and not m.vivi(g).is_empty():
+			o.append({"t": "I %s" % m.nome_f(g), "d": "%d senatori, Influenza %d" % [m.vivi(g).size(), m.influenza_f(g)], "v": g})
+	if o.is_empty():
+		return
+	var g: int = await m.scegli(fh, "catilina", "2ª Congiura di Catilina", "%s deve reprimere la congiura: nomina la fazione colpevole. Si pescano 1d6 gettoni Mortalità e muoiono i suoi senatori; %s perde 1 Popolarità per gettone." % [m.nome(h), m.nome(h)], o)
+	var n: int = m.d6()
+	m.nota("Congiura di Catilina: %s accusa i %s (%d gettoni)" % [m.nome(h), m.nome_f(g), n], "evento")
+	IA.ricorda(m, g, fh, -8)
+	S.sen[h].pop = maxi(-9, S.sen[h].pop - n)
+	await m.uccidi_gettoni(n, "congiura di Catilina", func(x): return S.sen[x].f == g)
 
 func arriva_guerra(cid: String) -> void:
 	var S: Dictionary = m.S
@@ -127,6 +164,31 @@ func arriva_guerra(cid: String) -> void:
 	if c.get("x", "") == "subito":
 		for p in c.crea:
 			crea_provincia(p)
+	effetti_guerra(cid)
+
+## effetti speciali delle carte guerra quando sono in gioco
+func effetti_guerra(cid: String) -> void:
+	var S: Dictionary = m.S
+	if not S.guerre.has(cid):
+		return
+	var c: Dictionary = m.C[cid]
+	match c.get("x", ""):
+		"granosic":
+			_distruggi_se_c("er44")
+		"granoegizio":
+			_distruggi_se_c("er08")
+		"sociale":
+			for x in S.ordine_guerre:
+				if x == cid or S.guerre[x].stato != "inattiva":
+					continue
+				var serie: String = m.C[x].serie
+				var coppia := false
+				for y in S.ordine_guerre:
+					if y != x and m.C[y].serie == serie:
+						coppia = true
+				if coppia:
+					S.guerre[x].stato = "attiva"
+					m.nota("La Guerra Sociale attiva la %s" % m.C[x].n, "guerra")
 	if S.eventi.has("alleanza_attesa"):
 		pass
 
@@ -252,7 +314,7 @@ func evento(e: String) -> void:
 		"verre":
 			pass
 		_:
-			m.nota("Questo evento non ha effetto nella Repubblica Antica")
+			m.nota("Questo evento riguarda le regole avanzate: qui non ha effetto")
 			S.eventi.erase(e)
 
 func distruggi_concessione(cid: String) -> void:
@@ -408,6 +470,8 @@ func cavalieri(f: int) -> void:
 		var d: int = m.d6()
 		S.dado = [d]
 		var bonus: int = (1 if S.sen[k].sta != "" and m.C[S.sen[k].sta].dote == "mario" else 0) + (1 if S.get("servilia", -1) == f else 0)
+		if S.has("proscritti"):
+			bonus += -99 if int(S.proscritti) == f else 1
 		if d + t + bonus - m.presagi() >= 6:
 			S.sen[k].cav += 1
 			m.nota("%s attira un cavaliere (dado %d + %d talenti)" % [m.nome(k), d, t], "cavaliere")
@@ -482,6 +546,18 @@ func rimetti_ordine() -> void:
 	for k in m.vivi():
 		if S.sen[k].uff != "":
 			S.sen[k].magg = true
+	# rivolte degli schiavi contro gli appaltatori delle tasse
+	var nomi_app := {1: "er47", 2: "er48", 3: "er49", 4: "er50", 5: "er51", 6: "er52"}
+	for x in m.attive():
+		var contro: bool = m.C[x].get("x", "") == "appaltatori"
+		for l in S.guerre[x].capi:
+			if m.C[l].get("x", "") == "appaltatori" and m.C[x].get("x", "") == "appaltatori":
+				contro = true
+		if contro:
+			var r: int = m.d6()
+			m.nota("La %s minaccia gli appaltatori: dado %d" % [m.C[x].n, r])
+			_distruggi_se_c(nomi_app[r])
+		effetti_guerra(x)
 	# appaltatori delle tasse e Annibale
 	if m.attive().has("er06"):
 		var r: int = m.d6()

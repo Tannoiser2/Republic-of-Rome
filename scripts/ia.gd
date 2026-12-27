@@ -112,6 +112,9 @@ static func utilita(m, f: int, p: Dictionary) -> float:
 			else: u += 1
 		"arruola":
 			var serve: float = _forze_mancanti(m)
+			var scorta: int = 8 + 3 * m.attive().size()
+			if S.tesoro - riserva(m) >= 60 + m.costo_unita() * 3:
+				serve = maxf(serve, scorta - m.forza_leg("roma"))
 			var costo: float = (p.leg + p.flo) * m.costo_unita()
 			u += minf(serve, p.leg + p.flo) * 1.5 * bene - maxf(0, (p.leg + p.flo) - serve) * .8
 			var dopo: float = S.tesoro - costo - riserva(m)
@@ -123,7 +126,7 @@ static func utilita(m, f: int, p: Dictionary) -> float:
 			var g: int = S.sen[k].f
 			var cid: String = p.get("guerra", S.sen[k].cmd)
 			var forza: int = p.leg + mini(m.mil_comandante(k), p.leg)
-			var nem: int = m._forza_ribelle() if cid == "ribelle" else (m.forza_terra(cid) if S.guerre.has(cid) else 8)
+			var nem: int = m.senato_obj._forza_ribelle() if cid == "ribelle" else (m.forza_terra(cid) if S.guerre.has(cid) else 8)
 			var margine: float = forza - nem
 			u += (4 + clampf(margine, -6, 6)) * bene
 			if g == f: u += 4 + car.audacia * 3
@@ -186,8 +189,13 @@ static func bisogno(m) -> Dictionary:
 	return {"leg": leg, "flo": flo}
 static func riserva(m) -> int:
 	var S: Dictionary = m.S
-	var unita: int = m.esistenti_leg() + m.esistenti_flo() + 8
-	return clampi(20 * (m.attive().size() + 1) + 2 * unita - 100 + 45, 15, 999)
+	# quanto serve per non andare in bancarotta il prossimo turno (entrate base 100 più le province)
+	var unita: int = m.esistenti_leg() + m.esistenti_flo()
+	var uscite: int = 20 * m.attive().size() + 2 * unita
+	for a in S.agrarie:
+		uscite += m.LEGGI_AGRARIE[int(a)].costo
+	var entrate: int = 100 + S.prov.size() * 3
+	return clampi(uscite - entrate + 35, 20, 400)
 static func _forze_mancanti(m) -> float:
 	var b := bisogno(m)
 	return maxf(0, b.leg - m.forza_leg("roma")) + maxf(0, b.flo - m.n_flo("roma"))
@@ -215,6 +223,32 @@ static func rispondi(m, f: int, d: Dictionary) -> Variant:
 		"carte":
 			for i in o.size():
 				if o[i].v[0] == "sta": return i
+			for i in o.size():
+				var v0: String = o[i].v[0]
+				if v0 == "legge":
+					var lk: String = m.C[o[i].v[1]].k
+					match lk:
+						"giulia":
+							if S.disordini >= 5 or m.forza_terra("lr40") >= 14: return i
+						"plauzia":
+							if S.disordini >= 3 or m.forza_terra("lr40") >= 10: return i
+						"riforme":
+							var mio := 0
+							var altrui := 0
+							for k in m.vivi():
+								if S.sen[k].f == f: mio = maxi(mio, S.sen[k].inf)
+								else: altrui = maxi(altrui, S.sen[k].inf)
+							if altrui >= 22 and altrui > mio: return i
+						_:
+							return i
+				elif v0 == "abroga_acilia":
+					continue
+				elif v0 == "guardia":
+					var k: String = o[i].v[2]
+					if m.capo_f(f) == k or S.sen[k].inf >= 12: return i
+				elif v0 == "traffico":
+					var g: int = o[i].v[2]
+					if S.f[g].mano.size() >= 3 and peso_rivale(m, f, g) >= 1.0: return i
 			var best := -1
 			var bv := -99.0
 			for i in o.size():
@@ -276,13 +310,20 @@ static func rispondi(m, f: int, d: Dictionary) -> Variant:
 		"talenti_cav":
 			return mini(d.max, 2 + int(S.f[f].carattere.avidita * 2))
 		"giochi":
-			if S.disordini < 2 or (S.disordini < 4 and m.rng.randf() > .5): return o.size() - 1
+			if S.disordini < 2 or (S.disordini < 3 and m.rng.randf() > .6): return o.size() - 1
+			if S.disordini >= 4:
+				var mg := o.size() - 1
+				var mv := -1
+				for i in o.size() - 1:
+					var g2: Array = m.GIOCHI[o[i].v[1]]
+					if S.sen[o[i].v[0]].tes >= g2[1] and g2[2] > mv: mv = g2[2]; mg = i
+				return mg
 			var best := o.size() - 1
 			var bv := 0.0
 			for i in o.size() - 1:
 				var s: Dictionary = S.sen[o[i].v[0]]
 				var g: Array = m.GIOCHI[o[i].v[1]]
-				var v: float = (g[2] * (2.0 if s.uff == "console_roma" else 1.0) * (S.disordini / 3.0)) - g[1] / 6.0 + (2 if s.pop < 0 else 0)
+				var v: float = (g[2] * (2.0 if s.uff == "console_roma" else 1.0) * (S.disordini / 3.0)) - g[1] / 6.0 + (2 if s.pop < 0 else 0) + (3.0 if S.disordini >= 7 else 0.0)
 				if s.tes - g[1] < 3: v -= 2
 				if v > bv: bv = v; best = i
 			return best
@@ -362,7 +403,8 @@ static func rispondi(m, f: int, d: Dictionary) -> Variant:
 		"arruola_leg":
 			var b := bisogno(m)
 			if m.attive().is_empty(): b.leg = 6
-			var budget: int = maxi(0, (S.tesoro - riserva(m)) / m.costo_unita())
+			b.leg = maxi(b.leg, int(S.aula.get("ia_scorta", 0)))
+			var budget: int = maxi(0, (S.tesoro - riserva(m) - (40 if m.attive().is_empty() else 0)) / m.costo_unita())
 			var x: int = clampi(b.leg - m.forza_leg("roma"), 0, mini(d.max, budget))
 			S.aula.ia_leg = x
 			return x
@@ -411,17 +453,46 @@ static func rispondi(m, f: int, d: Dictionary) -> Variant:
 			return _max_idx(o, func(x): return {"intr": 2, "legge": 1, "conc": 0, "sta": -3}.get(m.C[x.v].t, 0) + (3 if m.C[x.v].get("k", "") in ["traffico", "ricatto"] else 0))
 		"riscatto":
 			return 0
+		"catilina":
+			return _max_idx(o, func(x): return peso_rivale(m, f, int(x.v)) * 10 + m.influenza_f(int(x.v)) * .2)
+		"calpurnia":
+			return _max_idx(o, func(x): return 0.0 if x.v == "" else 1.0 + peso_rivale(m, f, S.sen[x.v].f) + S.sen[x.v].tes * .1)
+		"legato":
+			return 0
+		"manilia":
+			var k: String = d.sen
+			return _max_idx(o, func(x): return 0.0 if x.v == "" else (5.0 if m.forza_attacco(k, false) >= m.forza_terra(x.v) + 3 and (m.forza_mare(x.v) == 0 or m.forza_attacco(k, true) >= m.forza_mare(x.v) + 3) else -5.0))
+		"proscrizione":
+			return 0 if S.f[f].carattere.audacia > .4 else 1
+		"contro_tribuno":
+			var p = S.aula.get("proposta")
+			var vale: float = utilita(m, f, p) if p is Dictionary else peso_rivale(m, f, int(d.contro)) * 4.0 - 4.0
+			if vale < 5.0:
+				return 0
+			var best := 0
+			var bv := 0.0
+			for i in range(1, o.size()):
+				var k: String = o[i].sen
+				var v: float = (3.0 if S.sen[k].tes >= 6 else -9.0) if m.C[o[i].c].k == "graft" else 1.0 + S.sen[k].pop * .2
+				if v > bv: bv = v; best = i
+			return best
+		"folla":
+			return 0 if peso_rivale(m, f, int(d.contro)) > 1.2 or rapporto(m, f, int(d.contro)) < -4 else 1
 		"ribellione":
 			var k: String = d.sen
 			var tot: int = m.esistenti_leg()
 			var mie: int = m.n_leg("g:" + k)
 			var vet = m.leg_a("g:" + k).filter(func(l): return l.vet and l.fed == k).size()
-			var attese: float = vet + (mie - vet) / 3.0
+			var attese: float = vet + (mie - vet) * (7 - m.fedelta()) / 6.0
 			return 0 if attese >= tot * .6 and S.f[f].carattere.audacia > .5 and S.turno >= 3 else 1
 		"offerta":
 			var p: Dictionary = d.proposta
 			var u: float = utilita(m, f, p)
 			return 0 if d.talenti >= -u * diffidenza(m, f, int(d.da)) else 1
+	if d.get("q", "") == "gabinia":
+		var k: String = d.sen
+		var serve: int = m.forza_terra(S.sen[k].cmd) + 3 - m.forza_attacco(k, false)
+		return clampi(serve, 0, int(d.get("max", 0)))
 	if d.k == "numero":
 		return d.get("min", 0)
 	if d.k == "multi":
@@ -524,6 +595,26 @@ static func _affari(m, f: int, d: Dictionary) -> int:
 	for c in urgenti:
 		var i: int = trova.call(func(v): return v[0] == "guerra" and v[2] == c and m.S.sen[v[1]].uff != "console_roma")
 		if i >= 0 and _vincibile(m, o[i].v[1], c, false): return i
+	# 2a. con il popolo in subbuglio o troppe guerre anche un attacco alla pari è meglio di una guerra non combattuta
+	if S.disordini >= 5 or m.n_attive() >= 3:
+		for c in urgenti:
+			var i: int = trova.call(func(v): return v[0] == "guerra" and v[2] == c and m.S.sen[v[1]].uff != "console_roma")
+			if i >= 0 and _vincibile(m, o[i].v[1], c, false, 1): return i
+	# 2b. esercito di riserva: con le casse piene si tengono pronte le legioni (il popolo non perdona le guerre non combattute)
+	var scorta: int = 8 + 3 * m.attive().size()
+	if int(S.aula.get("ia_arruolato", 0)) < 2 and m.forza_leg("roma") < scorta and S.tesoro - riserva(m) >= 60 + m.costo_unita() * 3:
+		var i: int = trova.call(func(v): return v[0] == "arruola")
+		if i >= 0:
+			S.aula.ia_arruolato = 2
+			S.aula.ia_scorta = scorta
+			return i
+	# 2c. le guerre inattive che portano siccità si vanno a chiudere se si può
+	if m.siccita() >= 1 or S.disordini >= 4:
+		for c in m.guerre(["inattiva"]):
+			if not m.C[c].sic or not m.guerra_attaccabile(c):
+				continue
+			var i: int = trova.call(func(v): return v[0] == "guerra" and v[2] == c and m.S.sen[v[1]].uff != "console_roma")
+			if i >= 0 and _vincibile(m, o[i].v[1], c, true): return i
 	# 3. rinforzi a proconsoli in difficoltà
 	for k in m.vivi():
 		if S.sen[k].dove == "campo" and S.guerre.has(S.sen[k].cmd) and not S.aula.get("ia_rinf", []).has(k):
@@ -536,8 +627,13 @@ static func _affari(m, f: int, d: Dictionary) -> int:
 	var ic: int = trova.call(func(v): return v[0] == "conc")
 	if ic >= 0: return ic
 	# 5. legge agraria se il popolo è inquieto
-	if S.disordini >= 3 and S.tesoro > riserva(m) + 10:
-		for t in ([3, 2, 1] if S.disordini >= 6 and S.tesoro > 120 else [2, 1, 3]):
+	var gia_agr: int = S.aula.get("agrarie_tipo", []).size()
+	var scoperte: int = m.attive().filter(func(c): return not m.vivi().any(func(k): return S.sen[k].cmd == c)).size()
+	if S.disordini >= 3 and (gia_agr == 0 or S.disordini >= 7) and (scoperte == 0 or S.disordini >= 6):
+		for t in ([3, 2, 1] if S.disordini >= 6 else [2, 1, 3]):
+			var costo: int = m.LEGGI_AGRARIE[t].costo * (1 if t == 1 else 3)
+			if S.tesoro < riserva(m) + costo + 30:
+				continue
 			var ia: int = trova.call(func(v): return v[0] == "agraria" and v[1] == t)
 			if ia >= 0: return ia
 	# 6. console a vita per sé
@@ -550,10 +646,10 @@ static func _affari(m, f: int, d: Dictionary) -> int:
 	# 7. l'ultima guerra con il console di Roma (chiude il Senato)
 	for c in urgenti:
 		var i: int = trova.call(func(v): return v[0] == "guerra" and v[2] == c)
-		if i >= 0 and _vincibile(m, o[i].v[1], c, false): return i
+		if i >= 0 and _vincibile(m, o[i].v[1], c, false, 0 if (S.disordini >= 5 or m.n_attive() >= 3) else -1): return i
 	return o.size() - 1 if not tribuno else 0
 
-static func _vincibile(m, k: String, c: String, abbondante: bool) -> bool:
+static func _vincibile(m, k: String, c: String, abbondante: bool, margine := -1) -> bool:
 	if c == "ribelle":
 		return true
 	var leg: int = m.forza_leg("roma")
@@ -561,9 +657,11 @@ static func _vincibile(m, k: String, c: String, abbondante: bool) -> bool:
 	if flo < m.appoggio(c):
 		return false
 	var mare: int = m.forza_mare(c)
-	if mare > 0 and flo - 0 + mini(m.mil_comandante(k), flo) < mare + (2 if abbondante else 0):
+	if mare > 0 and flo - 0 + mini(m.mil_comandante(k), flo) < mare + (2 if abbondante else (0 if margine == 0 else 1)):
 		return false
 	var forza: int = leg + mini(m.mil_comandante(k), leg)
+	if margine >= 0:
+		return forza - m.forza_terra(c) >= margine
 	return forza - m.forza_terra(c) >= (4 if abbondante else 2)
 
 static func _quante_leg(m, f: int, d: Dictionary) -> int:
@@ -572,7 +670,7 @@ static func _quante_leg(m, f: int, d: Dictionary) -> int:
 	var k: String = d.sen
 	if c == "" and S.sen[k].cmd != "":
 		c = S.sen[k].cmd
-	var nem: int = m._forza_ribelle() if c == "ribelle" else (m.forza_terra(c) if S.guerre.has(c) else 6)
+	var nem: int = m.senato_obj._forza_ribelle() if c == "ribelle" else (m.forza_terra(c) if S.guerre.has(c) else 6)
 	var mil: int = m.mil_comandante(k)
 	# obiettivo: forza modificata +5 sul nemico (la vittoria arriva con 14+ sui 3d6)
 	var vuole: int = 0
@@ -627,9 +725,11 @@ static func redistribuisci(m, f: int) -> void:
 	var dona := {}
 	# un dono allo Stato quando il tesoro è in pericolo, o per scalare l'influenza
 	var proiez: int = S.tesoro + S.prev_rendite.entrate - S.prev_rendite.uscite
+	var scoperte: int = m.attive().filter(func(c): return not m.vivi().any(func(x): return S.sen[x].cmd == c)).size()
+	var soglia: int = 30 + 30 * scoperte
 	for k in ord:
 		var t: int = nuovo[k]
-		if proiez < 30 and cassa >= 10:
+		if proiez < soglia and cassa >= 10:
 			var x: int = 25 if cassa >= 25 else 10
 			nuovo[k] += x
 			cassa -= x
@@ -642,4 +742,14 @@ static func redistribuisci(m, f: int) -> void:
 			cassa -= x
 			dona[k] = 50
 			break
+	# con il popolo inquieto il senatore più popolare a Roma riceve i talenti per offrire i giochi
+	if S.disordini >= 3:
+		var roma: Array = ord.filter(func(k): return S.sen[k].dove == "roma")
+		if not roma.is_empty():
+			roma.sort_custom(func(a, b): return (10 if S.sen[a].uff == "console_roma" else 0) + int(S.sen[a].pop) > (10 if S.sen[b].uff == "console_roma" else 0) + int(S.sen[b].pop))
+			var g: String = roma[0]
+			var serve: int = (18 if S.disordini >= 7 else 13 if S.disordini >= 5 else 7) + 3
+			while nuovo[g] < serve and cassa > 4:
+				nuovo[g] += 1
+				cassa -= 1
 	m.applica_tesoro(f, {"tes": nuovo, "cassa": cassa, "dona": dona})

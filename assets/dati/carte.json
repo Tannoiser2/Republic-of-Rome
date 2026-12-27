@@ -1333,6 +1333,658 @@
 "n": "Fine dell'era",
 "era": "lr"
 },
+"lr00": {
+"t": "guerra",
+"n": "1ª Guerra Mitridatica",
+"serie": "mitridatica",
+"num": 1,
+"tot": 3,
+"land": 10,
+"fs": 5,
+"nav": 0,
+"D": [
+13
+],
+"S": [
+14
+],
+"bottino": 30,
+"att": true,
+"sic": false,
+"crea": [],
+"riv": "p03",
+"era": "lr",
+"cond": null,
+"x": ""
+},
+"lr01": {
+"t": "evf",
+"n": "2ª Congiura di Catilina",
+"k": "catilina",
+"era": "lr"
+},
+"lr02": {
+"t": "guerra",
+"n": "2ª Pirateria Cilicia",
+"serie": "cilicia",
+"num": 2,
+"tot": 2,
+"land": 3,
+"fs": 2,
+"nav": 6,
+"D": [
+18
+],
+"S": [
+12
+],
+"bottino": 10,
+"att": false,
+"sic": true,
+"crea": [
+"p05"
+],
+"riv": null,
+"era": "lr",
+"cond": null,
+"x": ""
+},
+"lr03": {
+"t": "guerra",
+"n": "2ª Guerra Gallica",
+"serie": "gallica",
+"num": 2,
+"tot": 3,
+"land": 12,
+"fs": 0,
+"nav": 0,
+"D": [
+12
+],
+"S": [
+16
+],
+"bottino": 15,
+"att": false,
+"sic": false,
+"crea": [
+"p08"
+],
+"riv": "p08",
+"era": "lr",
+"cond": null,
+"x": ""
+},
+"lr04": {
+"t": "guerra",
+"n": "2ª Guerra Mitridatica",
+"serie": "mitridatica",
+"num": 2,
+"tot": 3,
+"land": 6,
+"fs": 4,
+"nav": 0,
+"D": [
+16
+],
+"S": [
+17
+],
+"bottino": 15,
+"att": false,
+"sic": false,
+"crea": [],
+"riv": "p03",
+"era": "lr",
+"cond": null,
+"x": ""
+},
+"lr05": {
+"t": "guerra",
+"n": "3ª Guerra Gallica",
+"serie": "gallica",
+"num": 3,
+"tot": 3,
+"land": 15,
+"fs": 0,
+"nav": 0,
+"D": [
+10
+],
+"S": [
+17
+],
+"bottino": 15,
+"att": true,
+"sic": false,
+"crea": [
+"p08"
+],
+"riv": "p08",
+"era": "lr",
+"cond": null,
+"x": ""
+},
+"lr06": {
+"t": "guerra",
+"n": "3ª Guerra Mitridatica",
+"serie": "mitridatica",
+"num": 3,
+"tot": 3,
+"land": 8,
+"fs": 6,
+"nav": 0,
+"D": [
+14
+],
+"S": [
+11,
+17
+],
+"bottino": 25,
+"att": true,
+"sic": false,
+"crea": [
+"p15"
+],
+"riv": null,
+"era": "lr",
+"cond": null,
+"x": "bitinia"
+},
+"lr07": {
+"t": "guerra",
+"n": "Guerra Alessandrina",
+"serie": "alessandrina",
+"num": 1,
+"tot": 1,
+"land": 2,
+"fs": 2,
+"nav": 10,
+"D": [
+18
+],
+"S": [
+17
+],
+"bottino": 25,
+"att": true,
+"sic": true,
+"crea": [],
+"riv": null,
+"era": "lr",
+"cond": null,
+"x": "granoegizio"
+},
+"lr08": {
+"t": "intr",
+"n": "Assassino",
+"k": "assassino",
+"era": "lr"
+},
+"lr09": {
+"t": "intr",
+"n": "Assassino",
+"k": "assassino",
+"era": "lr"
+},
+"lr10": {
+"t": "intr",
+"n": "Assassino",
+"k": "assassino",
+"era": "lr"
+},
+"lr11": {
+"t": "evf",
+"n": "Lascito di Bitinia",
+"k": "bitinia",
+"era": "lr"
+},
+"lr12": {
+"t": "sta",
+"n": "M. Porcio Catone il Giovane",
+"id": "22B",
+"mil": 1,
+"ora": 6,
+"lea": 11,
+"inf": 4,
+"pop": 0,
+"nem": [
+"4A"
+],
+"ami": [],
+"dote": "catone",
+"era": "lr"
+},
+"lr13": {
+"t": "capo",
+"n": "Cleopatra VII",
+"serie": "alessandrina",
+"f": 3,
+"D": [
+16
+],
+"S": [
+15
+],
+"era": "lr",
+"x": ""
+},
+"lr15": {
+"t": "legge",
+"n": "Legge Gabinia",
+"k": "gabinia",
+"era": "lr"
+},
+"lr16": {
+"t": "guerra",
+"n": "Rivolta dei Gladiatori",
+"serie": "schiavi",
+"num": 3,
+"tot": 3,
+"land": 6,
+"fs": 0,
+"nav": 0,
+"D": [
+6
+],
+"S": [
+16
+],
+"bottino": 0,
+"att": true,
+"sic": false,
+"crea": [],
+"riv": null,
+"era": "lr",
+"cond": null,
+"x": "appaltatori"
+},
+"lr17": {
+"t": "intr",
+"n": "Concussione",
+"k": "graft",
+"era": "lr"
+},
+"lr18": {
+"t": "intr",
+"n": "Traffico di influenze",
+"k": "traffico",
+"era": "lr"
+},
+"lr19": {
+"t": "guerra",
+"n": "Invasione della Britannia",
+"serie": "britannia",
+"num": 1,
+"tot": 1,
+"land": 4,
+"fs": 2,
+"nav": 0,
+"D": [
+5
+],
+"S": [
+17
+],
+"bottino": 10,
+"att": false,
+"sic": false,
+"crea": [],
+"riv": null,
+"era": "lr",
+"cond": null,
+"x": ""
+},
+"lr20": {
+"t": "guerra",
+"n": "Invasione della Germania",
+"serie": "germania",
+"num": 1,
+"tot": 1,
+"land": 6,
+"fs": 0,
+"nav": 0,
+"D": [
+16
+],
+"S": [
+18
+],
+"bottino": 10,
+"att": false,
+"sic": false,
+"crea": [],
+"riv": null,
+"era": "lr",
+"cond": null,
+"x": ""
+},
+"lr21": {
+"t": "legge",
+"n": "Legge Giulia",
+"k": "giulia",
+"era": "lr"
+},
+"lr22": {
+"t": "sta",
+"n": "C. Giulio Cesare",
+"id": "4A",
+"mil": 6,
+"ora": 5,
+"lea": 9,
+"inf": 5,
+"pop": 2,
+"nem": [
+"22B"
+],
+"ami": [],
+"dote": "cesare",
+"era": "lr"
+},
+"lr23": {
+"t": "sta",
+"n": "M. Licinio Crasso",
+"id": "29A",
+"mil": 2,
+"ora": 2,
+"lea": 4,
+"inf": 5,
+"pop": 0,
+"nem": [
+"30A"
+],
+"ami": [],
+"dote": "crasso",
+"era": "lr"
+},
+"lr24": {
+"t": "sta",
+"n": "L. Licinio Lucullo",
+"id": "29B",
+"mil": 5,
+"ora": 3,
+"lea": 10,
+"inf": 3,
+"pop": 0,
+"nem": [
+"30A"
+],
+"ami": [],
+"dote": "lucullo",
+"era": "lr"
+},
+"lr25": {
+"t": "fam",
+"n": "Licinius",
+"id": 29,
+"mil": 3,
+"ora": 2,
+"lea": 9,
+"inf": 3,
+"pop": 0,
+"era": "lr"
+},
+"lr26": {
+"t": "legge",
+"n": "Legge Manilia",
+"k": "manilia",
+"era": "lr"
+},
+"lr27": {
+"t": "fam",
+"n": "Marius",
+"id": 27,
+"mil": 4,
+"ora": 2,
+"lea": 9,
+"inf": 4,
+"pop": 0,
+"era": "lr"
+},
+"lr28": {
+"t": "capo",
+"n": "Mitridate VI",
+"serie": "mitridatica",
+"f": 4,
+"D": [
+12
+],
+"S": [
+15
+],
+"era": "lr",
+"x": ""
+},
+"lr29": {
+"t": "intr",
+"n": "Assassinio di un Tribuno",
+"k": "omicidio",
+"era": "lr"
+},
+"lr30": {
+"t": "fam",
+"n": "Octavius",
+"id": 26,
+"mil": 2,
+"ora": 3,
+"lea": 9,
+"inf": 4,
+"pop": 0,
+"era": "lr"
+},
+"lr31": {
+"t": "intr",
+"n": "Guardia del corpo palese",
+"k": "guardia_palese",
+"era": "lr"
+},
+"lr32": {
+"t": "guerra",
+"n": "Guerra Partica",
+"serie": "partica",
+"num": 1,
+"tot": 1,
+"land": 12,
+"fs": 2,
+"nav": 0,
+"D": [
+12
+],
+"S": [
+18
+],
+"bottino": 35,
+"att": true,
+"sic": false,
+"crea": [],
+"riv": null,
+"era": "lr",
+"cond": null,
+"x": ""
+},
+"lr33": {
+"t": "legge",
+"n": "Legge Plauzia Papiria",
+"k": "plauzia",
+"era": "lr"
+},
+"lr34": {
+"t": "sta",
+"n": "Cn. Pompeo Magno",
+"id": "30A",
+"mil": 4,
+"ora": 3,
+"lea": 9,
+"inf": 5,
+"pop": 5,
+"nem": [
+"29B"
+],
+"ami": [],
+"dote": "pompeo",
+"era": "lr"
+},
+"lr35": {
+"t": "fam",
+"n": "Pompeius",
+"id": 30,
+"mil": 2,
+"ora": 2,
+"lea": 7,
+"inf": 2,
+"pop": 0,
+"era": "lr"
+},
+"lr36": {
+"t": "intr",
+"n": "Proscrizione",
+"k": "proscrizione",
+"era": "lr"
+},
+"lr37": {
+"t": "evf",
+"n": "Lascito di Tolomeo Apione",
+"k": "apione",
+"era": "lr"
+},
+"lr38": {
+"t": "intr",
+"n": "Guardia del corpo segreta",
+"k": "guardia",
+"era": "lr"
+},
+"lr39": {
+"t": "guerra",
+"n": "Rivolta di Sertorio",
+"serie": "spagnola",
+"num": 3,
+"tot": 3,
+"land": 8,
+"fs": 2,
+"nav": 0,
+"D": [
+14
+],
+"S": [
+13
+],
+"bottino": 0,
+"att": true,
+"sic": false,
+"crea": [],
+"riv": null,
+"era": "lr",
+"cond": "p09p10",
+"x": ""
+},
+"lr40": {
+"t": "guerra",
+"n": "Guerra Sociale",
+"serie": "sociale",
+"num": 1,
+"tot": 1,
+"land": 10,
+"fs": 0,
+"nav": 0,
+"D": [
+13
+],
+"S": [
+16
+],
+"bottino": 15,
+"att": true,
+"sic": false,
+"crea": [],
+"riv": null,
+"era": "lr",
+"cond": null,
+"x": "sociale"
+},
+"lr41": {
+"t": "capo",
+"n": "Spartaco",
+"serie": "schiavi",
+"f": 5,
+"D": [
+11
+],
+"S": [
+14
+],
+"era": "lr",
+"x": "appaltatori"
+},
+"lr42": {
+"t": "intr",
+"n": "Tribuno",
+"k": "tribuno",
+"era": "lr"
+},
+"lr43": {
+"t": "intr",
+"n": "Tribuno",
+"k": "tribuno",
+"era": "lr"
+},
+"lr44": {
+"t": "intr",
+"n": "Tribuno",
+"k": "tribuno",
+"era": "lr"
+},
+"lr45": {
+"t": "intr",
+"n": "Tribuno",
+"k": "tribuno",
+"era": "lr"
+},
+"lr46": {
+"t": "sta",
+"n": "M. Tullio Cicerone",
+"id": "28A",
+"mil": 1,
+"ora": 6,
+"lea": 10,
+"inf": 3,
+"pop": 1,
+"nem": [],
+"ami": [],
+"dote": "cicerone",
+"era": "lr"
+},
+"lr47": {
+"t": "fam",
+"n": "Tullius",
+"id": 28,
+"mil": 2,
+"ora": 3,
+"lea": 7,
+"inf": 3,
+"pop": 0,
+"era": "lr"
+},
+"lr48": {
+"t": "legge",
+"n": "Legge Vatinia",
+"k": "vatinia",
+"era": "lr"
+},
+"lr49": {
+"t": "capo",
+"n": "Vercingetorige",
+"serie": "gallica",
+"f": 6,
+"D": [
+14
+],
+"S": [
+18
+],
+"era": "lr",
+"x": ""
+},
 "p00": {
 "t": "prov",
 "n": "Aegyptus",
@@ -1879,5 +2531,23 @@
 "16": "nemicodiserta",
 "17": "verre",
 "18": "rodi"
+},
+"eventi_lr": {
+"3": "epidemia",
+"4": "tempesta",
+"5": "alleatodiserta",
+"6": "pretendente",
+"7": "disastro",
+"8": "folla",
+"9": "siccita",
+"10": "presagi",
+"11": "disordini",
+"12": "carenza",
+"13": "barbari",
+"14": "verre",
+"15": "alleati",
+"16": "nemicodiserta",
+"17": "capomuore",
+"18": "alleanza"
 }
 }

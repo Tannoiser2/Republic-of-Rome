@@ -29,6 +29,8 @@ func fase() -> void:
 	if S.aula.pres == "":
 		m.nota("Nessun senatore a Roma: il Senato non si riunisce")
 		return
+	for f in m.giro():
+		await m.gioca_carte(f, "senato")
 	await consoli()
 	if S.fine: return
 	await dittatore()
@@ -37,6 +39,7 @@ func fase() -> void:
 	await censore()
 	await processi()
 	if S.fine: return
+	await calpurnia()
 	await governatori()
 	await altri_affari()
 	if S.fine: return
@@ -96,11 +99,15 @@ func vota(p: Dictionary, proponente: int, tribuno := false) -> bool:
 		var v: String = await m.scegli(f, "voto", p.t, stato + " " + p.get("s", ""), o, {"proposta": p, "si": si, "no": no})
 		if v == "veto":
 			_usa_tribuno(f)
-			S.aula.voti[f] = "veto"
 			m.nota("I %s pongono il veto con un Tribuno!" % m.nome_f(f), "veto")
-			S.aula.proposta = null
-			IA.ricorda(m, proponente, f, -2)
-			return false
+			if await _contro_tribuno(f, proponente, "Veto su «%s»" % p.t):
+				o = o.filter(func(x): return x.v != "veto")
+				v = await m.scegli(f, "voto", p.t, "Il veto è stato annullato: ora votate. " + stato, o, {"proposta": p, "si": si, "no": no})
+			else:
+				S.aula.voti[f] = "veto"
+				S.aula.proposta = null
+				IA.ricorda(m, proponente, f, -2)
+				return false
 		if p.tipo == "processo" and S.sen[p.accusato].f == f and not p.get("appello_fatto", false):
 			var app: bool = await m.si_no(f, "appello", "Appello al popolo?", "%s può appellarsi al popolo: 2d6 + Popolarità (%d). Può andare molto bene... o la folla può ucciderlo." % [m.nome(p.accusato), S.sen[p.accusato].pop], {"proposta": p})
 			p.appello_fatto = true
@@ -435,12 +442,52 @@ func _premia_accusatore(p: Dictionary, persa: int) -> void:
 			S.sen[a].exc = true
 		m.nota("%s guadagna %d Influenza come accusatore" % [m.nome(a), g])
 
+## Legge Calpurnia (e Acilia): multa di 1d6 a un governatore corrotto tornato a Roma
+func calpurnia() -> void:
+	if not "calpurnia" in S.leggi:
+		return
+	var chi := -1
+	if "acilia" in S.leggi:
+		var best := -1
+		for f in S.f.size():
+			var cav := 0
+			for k in m.vivi(f):
+				cav += S.sen[k].cav
+			if cav > best:
+				best = cav
+				chi = f
+	else:
+		var cen: String = m.ufficio("censore")
+		if cen != "" and S.sen[cen].dove == "roma":
+			chi = S.sen[cen].f
+	if chi < 0:
+		return
+	var o := [{"t": "Nessuna multa", "v": ""}]
+	for k in m.in_roma():
+		if S.sen[k].corr and S.sen[k].f != chi and S.sen[k].f >= 0:
+			o.append({"t": "Multa %s" % m.nome(k), "d": "%s · ha %d talenti" % [m.nome_f(S.sen[k].f), S.sen[k].tes], "c": S.sen[k].carta, "v": k, "sen": k})
+	if o.size() == 1:
+		return
+	var k: String = await m.scegli(chi, "calpurnia", "Legge Calpurnia", "Puoi multare di 1d6 talenti un governatore corrotto tornato a Roma.", o)
+	if k == "":
+		return
+	var x: int = mini(m.d6(), S.sen[k].tes)
+	S.sen[k].tes -= x
+	m.nota("Legge Calpurnia: %s paga %d talenti di multa" % [m.nome(k), x], "processo")
+	IA.ricorda(m, S.sen[k].f, chi, -2)
+
 # ================================================================ governatori (1.09.5)
 func eleggibili_gov() -> Array:
-	var L = m.in_roma().filter(func(k): return S.sen[k].uff == "" and int(S.sen[k].get("torna", -1)) != S.turno)
+	var vat: bool = "vatinia" in S.leggi
+	var L = m.in_roma().filter(func(k): return (S.sen[k].uff == "" or vat) and int(S.sen[k].get("torna", -1)) != S.turno and not _governa(k))
 	if L.is_empty():
-		L = m.in_roma().filter(func(k): return S.sen[k].uff == "")
+		L = m.in_roma().filter(func(k): return (S.sen[k].uff == "" or vat) and not _governa(k))
 	return L + S.foro_sen
+func _governa(k: String) -> bool:
+	for p in S.prov:
+		if S.prov[p].gov == k:
+			return true
+	return false
 func governatori() -> void:
 	for p in S.foro_prov.duplicate():
 		var el := eleggibili_gov()
@@ -463,15 +510,20 @@ func governatori() -> void:
 			var k: String = await m.scegli(f_pres(), "governatore", "Governatore della %s" % cp.n, "Il governatore lascia Roma per 3 turni (niente voti in Senato). Spoglie %s, entrate per lo Stato %s." % [m._espr(tab[0]), m._espr(tab[1])], o, {"prov": p})
 			if await vota({"tipo": "governatore", "t": "%s governatore della %s" % [m.nome(k), cp.n], "cand": k, "prov": p, "firma": "gov|%s|%s" % [p, k]}, f_pres()):
 				eletto = k
-		_manda_governatore(eletto, p)
+		await _manda_governatore(eletto, p)
 func _manda_governatore(k: String, p: String) -> void:
 	var s: Dictionary = S.sen[k]
 	S.foro_prov.erase(p)
 	if s.f < 0:
 		S.foro_sen.erase(k)
-	s.dove = "via"
 	S.prov[p].gov = k
 	S.prov[p].term = 3
+	if "vatinia" in S.leggi and s.f >= 0 and s.dove == "roma":
+		var leg: bool = s.uff != "" or await m.si_no(s.f, "legato", "Governare tramite un legato?", "Con la Legge Vatinia %s può restare a Roma e governare la %s tramite un legato." % [s.n, m.C[p].n], {"sen": k})
+		if leg:
+			m.nota("%s governa la %s tramite un legato e resta a Roma" % [s.n, m.C[p].n], "provincia")
+			return
+	s.dove = "via"
 	m.nota("%s parte come governatore della %s" % [s.n, m.C[p].n], "provincia")
 
 # ================================================================ altri affari (1.09.6)
@@ -503,6 +555,8 @@ func _tribuni_finali() -> bool:
 		if v[0] != "chiudi":
 			_usa_tribuno(g)
 			m.nota("I %s usano un Tribuno per fare una proposta" % m.nome_f(g), "veto")
+			if await _contro_tribuno(g, f_pres(), "Proposta dei %s con un Tribuno" % m.nome_f(g)):
+				return true
 			await esegui(v, g, true)
 			return true
 	return false
@@ -533,7 +587,8 @@ func _menu_affari(f: int) -> Array:
 		if not fatte.has("conc|" + c) and not (c == "er33" and S.agrarie.is_empty()):
 			o.append({"t": "Assegna la concessione %s" % m.C[c].n, "c": c, "v": ["conc", c]})
 	for t in [1, 2, 3]:
-		if not S.aula.agrarie_tipo.has(t) and not (t == 1 and S.agrarie.has(1)):
+		var gia: int = S.agrarie.filter(func(a): return int(a) == t).size()
+		if not S.aula.agrarie_tipo.has(t) and gia < t:
 			var L: Dictionary = m.LEGGI_AGRARIE[t]
 			o.append({"t": "Legge agraria di tipo %s" % ["I", "II", "III"][t - 1], "d": "costo %d%s · disordini -%d · promotori +%d/+%d Popolarità, chi vota contro -%d" % [L.costo, "" if t == 1 else " a turno", L.dis, L.pro, L.co, L.contro], "v": ["agraria", t]})
 	if not S.aula.abrogata:
@@ -545,10 +600,11 @@ func _menu_affari(f: int) -> Array:
 		for k in m.in_roma():
 			if S.sen[k].inf >= 21:
 				o.append({"t": "Console a vita: %s" % m.nome(k), "d": "INF %d: se eletto e sopravvive alla Rivoluzione, i %s vincono" % [S.sen[k].inf, m.nome_f(S.sen[k].f)], "c": S.sen[k].carta, "v": ["cfl", k], "sen": k})
-	if S.eventi.has("pergamo"):
-		var cc: String = m.ufficio("console_campo")
-		if cc != "" and S.sen[cc].dove == "roma" and m.n_leg("roma") >= 3 and m.n_flo("roma") >= 3:
-			o.append({"t": "Ritira il lascito di Pergamo", "d": "il Console sul campo parte con 3 legioni e 3 flotte: 50 talenti e la provincia d'Asia", "v": ["pergamo", cc]})
+	for las in [["pergamo", "Pergamo", 50, "d'Asia"], ["bitinia", "Bitinia", 35, "di Bithynia"]]:
+		if S.eventi.has(las[0]):
+			var cc: String = m.ufficio("console_campo")
+			if cc != "" and S.sen[cc].dove == "roma" and m.n_leg("roma") >= 3 and m.n_flo("roma") >= 3:
+				o.append({"t": "Ritira il lascito di %s" % las[1], "d": "il Console sul campo parte con 3 legioni e 3 flotte: %d talenti e la provincia %s" % [las[2], las[3]], "v": ["pergamo", cc, las[0]]})
 	o.append({"t": "Chiudi il Senato", "v": ["chiudi"]})
 	return o
 
@@ -605,11 +661,13 @@ func esegui(v: Array, f: int, tribuno := false) -> bool:
 				S.cfl = k
 				m.nota("%s è eletto Console a vita!" % m.nome(k), "cfl")
 		"pergamo":
-			if await vota({"tipo": "pergamo", "t": "Mandare %s a ritirare il lascito di Pergamo" % m.nome(v[1]), "firma": "pergamo"}, f, tribuno):
-				S.eventi.erase("pergamo")
-				S.eventi["pergamo_raccolto"] = 1
-				m.foro_obj.crea_provincia("p02")
-				m.nota("Il lascito di Pergamo è raccolto: 50 talenti alle prossime rendite e nasce la provincia d'Asia", "provincia")
+			var qual: String = v[2] if v.size() > 2 else "pergamo"
+			var nomel: String = "Pergamo" if qual == "pergamo" else "Bitinia"
+			if await vota({"tipo": "pergamo", "t": "Mandare %s a ritirare il lascito di %s" % [m.nome(v[1]), nomel], "firma": qual}, f, tribuno):
+				S.eventi.erase(qual)
+				S.eventi["pergamo_raccolto"] = int(S.eventi.get("pergamo_raccolto", 0)) + (50 if qual == "pergamo" else 35)
+				m.foro_obj.crea_provincia("p02" if qual == "pergamo" else "p03")
+				m.nota("Il lascito di %s è raccolto: talenti alle prossime rendite e nasce la provincia" % nomel, "provincia")
 	return false
 
 func _sposta(nl: int, nf: int, da: String, a: String) -> void:
@@ -773,6 +831,69 @@ func _abroga(t: int, f: int, tribuno: bool) -> void:
 					S.sen[x].pop = maxi(-9, S.sen[x].pop - pen[t][1])
 		m.nota("La legge agraria è abrogata: disordini %d" % S.disordini, "agraria")
 
+# ================================================================ contro i Tribuni
+## fv ha appena usato un Tribuno: chi ha Concussione o Assassinio di un Tribuno può annullarlo
+func _contro_tribuno(fv: int, da: int, cosa: String) -> bool:
+	for g in m.giro(maxi(da, 0)):
+		if g == fv:
+			continue
+		var carte: Array = S.f[g].mano.filter(func(c): return m.C[c].t == "intr" and m.C[c].k in ["graft", "omicidio"])
+		if carte.is_empty() or m.in_roma(g).is_empty():
+			continue
+		var o := [{"t": "Lascia stare", "v": []}]
+		for c in carte:
+			for k in m.in_roma(g):
+				if m.C[c].k == "graft":
+					o.append({"t": "Concussione: paga %s" % m.nome(k), "d": "1d6 talenti dal suo tesoro (ne ha %d)" % S.sen[k].tes, "c": c, "v": [c, k], "sen": k})
+				else:
+					o.append({"t": "Assassinio del Tribuno: %s" % m.nome(k), "d": "Con un pari sul dado il Tribuno è annullato; perde Popolarità pari al dado", "c": c, "v": [c, k], "sen": k})
+		var v: Array = await m.scegli(g, "contro_tribuno", "Annullare il Tribuno?", "%s: i %s hanno usato un Tribuno. Puoi annullarlo con una carta." % [cosa, m.nome_f(fv)], o, {"contro": fv})
+		if v.is_empty():
+			continue
+		S.f[g].mano.erase(v[0])
+		S.scarti.append(v[0])
+		var k: String = v[1]
+		var d: int = m.d6()
+		S.dado = [d]
+		var ok := false
+		if m.C[v[0]].k == "graft":
+			if S.sen[k].tes >= d:
+				S.sen[k].tes -= d
+				ok = true
+				m.nota("Concussione: %s paga %d talenti e il Tribuno dei %s non vale" % [m.nome(k), d, m.nome_f(fv)], "veto")
+			else:
+				m.nota("Concussione fallita: %s non ha %d talenti" % [m.nome(k), d], "veto")
+		else:
+			ok = d % 2 == 0
+			S.sen[k].pop = maxi(-9, S.sen[k].pop - d)
+			m.nota("%s fa assassinare il Tribuno (dado %d): %s. Perde %d Popolarità" % [m.nome(k), d, "il Tribuno non vale" if ok else "fallito", d], "veto")
+		IA.ricorda(m, fv, g, -3)
+		await _folla(g)
+		return ok
+	return false
+func _folla(g: int) -> void:
+	for h in m.giro():
+		if h == g or m.in_roma(h).is_empty():
+			continue
+		var c := ""
+		for x in S.f[h].mano:
+			if m.C[x].t == "intr" and m.C[x].k == "folla":
+				c = x
+		if c == "":
+			continue
+		var ora := 0
+		for k in m.in_roma(h):
+			ora = maxi(ora, S.sen[k].ora)
+		if not await m.si_no(h, "folla", "Folla incitata alla violenza?", "I %s hanno appena colpito un Tribuno. Puoi aizzare la folla: si pescano 1d6 + %d gettoni Mortalità e muoiono i loro senatori a Roma." % [m.nome_f(g), ora], {"contro": g, "carta": c}):
+			continue
+		S.f[h].mano.erase(c)
+		S.scarti.append(c)
+		var n: int = m.d6() + ora
+		m.nota("I %s aizzano la folla contro i %s: %d gettoni" % [m.nome_f(h), m.nome_f(g), n], "evento")
+		IA.ricorda(m, g, h, -5)
+		await m.uccidi_gettoni(n, "folla incitata", func(x): return S.sen[x].f == g and S.sen[x].dove == "roma")
+		return
+
 # ================================================================ assassinii (1.09.7)
 func assassinii(solo := "") -> void:
 	for f in m.giro():
@@ -817,7 +938,12 @@ func _assassinio(f: int, ass: String, tgt: String) -> void:
 			S.f[g].mano.erase(c)
 			S.scarti.append(c)
 			guardie += 1
-	var r: int = m.d6() + mod - guardie - m.presagi()
+	var pal := 0
+	if S.sen[tgt].get("guardia", false):
+		pal = 2
+		guardie += 1
+		m.nota("%s ha una guardia del corpo palese (-2)" % m.nome(tgt))
+	var r: int = m.d6() + mod - guardie + (1 if pal > 0 else 0) - pal - m.presagi()
 	m.nota("%s (%s) tenta di assassinare %s: risultato %d" % [m.nome(ass), m.nome_f(f), m.nome(tgt), r], "assassinio")
 	IA.ricorda(m, g, f, -6)
 	var preso := r <= 2

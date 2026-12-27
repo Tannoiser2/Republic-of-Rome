@@ -12,7 +12,7 @@ const INTRO := [
 
 const TESTI := {
 	"capo": "Il [b]capo[/b] della fazione incassa 3 talenti invece di 1 e non può essere convinto a passare con altri. Di solito si sceglie il senatore con più Influenza e Oratoria, perché è il più prezioso da proteggere.",
-	"carte": "Gli [b]statisti[/b] entrano nella tua fazione (se ne hai la famiglia, vanno sopra di lei). Le [b]concessioni[/b] danno talenti ogni turno: darle a un senatore lo rende però processabile. Conviene giocare subito gli statisti.",
+	"carte": "Gli [b]statisti[/b] entrano nella tua fazione (se ne hai la famiglia, vanno sopra di lei). Le [b]concessioni[/b] danno talenti ogni turno: darle a un senatore lo rende però processabile. Conviene giocare subito gli statisti. Le [b]leggi[/b] si promulgano all'inizio del Senato e cambiano le regole per tutti; il [b]Traffico di influenze[/b] ti fa pescare una carta dalla mano di un avversario.",
 	"spoglie": "Prendere le [b]spoglie[/b] della provincia dà talenti al governatore, ma lo marca come corrotto: al ritorno a Roma il Censore potrà processarlo. Se il risultato è negativo paga lo Stato.",
 	"persuadi": "La [b]persuasione[/b]: il numero base è Oratoria + Influenza del tuo oratore meno Lealtà e talenti del bersaglio (e -7 se ha già una fazione). Devi fare quel numero o meno con 2d6, e 10 o più fallisce sempre. I senatori del Foro sono i più facili.",
 	"persuasore": "Scegli chi parla: conta Oratoria + Influenza, e i suoi talenti personali serviranno per corrompere.",
@@ -61,7 +61,15 @@ const TESTI := {
 	"tesoro": "La [b]redistribuzione[/b]: sposta i talenti fra i senatori e la cassa della fazione. La cassa difende dalle persuasioni e non si perde se muore un senatore. Puoi anche donare allo Stato: 10 talenti = +1 Influenza, 25 = +3, 50 = +7.",
 	"alleanza": "Scegli la guerra che chiede la pace: di solito la più pericolosa.",
 	"capomuore": "Scegli il capo nemico più pericoloso.",
-	"abroga_chi": "Chi propone l'abrogazione perde Popolarità."}
+	"abroga_chi": "Chi propone l'abrogazione perde Popolarità.",
+	"contro_tribuno": "Un Tribuno ti ha bloccato? Con la [b]Concussione[/b] paghi 1d6 talenti e lo annulli; con l'[b]Assassinio di un Tribuno[/b] serve un pari sul dado e il tuo senatore perde Popolarità. Attento: chi ha la Folla incitata può vendicarsi.",
+	"folla": "La [b]Folla incitata[/b] colpisce i senatori a Roma di chi ha appena eliminato un Tribuno: tanti gettoni quanti 1d6 più l'Oratoria del tuo miglior oratore.",
+	"catilina": "Nomini la fazione colpevole della congiura: i suoi senatori rischiano la morte, ma il tuo HRAO perde Popolarità e quella fazione non lo dimenticherà.",
+	"calpurnia": "La Legge Calpurnia permette di multare un governatore corrotto tornato a Roma: 1d6 talenti dal suo tesoro alla Banca.",
+	"legato": "Con la Legge Vatinia il governatore può restare a Roma e votare in Senato, mentre un legato amministra la provincia.",
+	"proscrizione": "Eliminare i cavalieri arricchisce il tuo HRAO, ma la tua fazione non potrà più attirarne e le altre avranno +1.",
+	"gabinia": "Con la Legge Gabinia il comandante arruola legioni con i suoi talenti, subito prima della battaglia.",
+	"manilia": "Con la Legge Manilia il comandante vittorioso può portare l'esercito contro un'altra guerra senza chiedere al Senato. Conviene solo se è nettamente più forte del nemico."}
 
 static func testo(p: Dictionary) -> String:
 	return TESTI.get(str(p.get("q", "")), "Leggi la domanda e scegli. Il pulsante [b]Consiglio[/b] evidenzia la scelta di un senatore esperto.")

@@ -235,6 +235,12 @@ static func vinci_guerra(m, cid: String, k: String) -> void:
 	if S.sen.has(k) and S.sen[k].dove == "campo":
 		S.sen[k].vinto = S.turno
 		S.sen[k].cmd = "vinta"
+	if c.get("x", "") == "bitinia":
+		if not S.prov.has("p03"):
+			m.foro_obj.crea_provincia("p03")
+		if S.prov.has("p03") and not S.prov.p03.svil:
+			S.prov.p03.svil = true
+			m.nota("La Bithynia diventa una provincia sviluppata", "provincia")
 	for p in c.crea:
 		if c.get("x", "") == "entrambe":
 			var altra := false
@@ -256,7 +262,21 @@ static func dichiarazioni(m) -> void:
 			var nl: int = m.n_leg("g:" + k)
 			var ok := false
 			if S.ribelle == "" and nl > 0 and S.turno > 0:
-				ok = await m.si_no(f, "ribellione", "%s marcia su Roma?" % s.n, "%s ha vinto e comanda %d legioni. Può deporre il comando o ribellarsi: le legioni lo seguono con 5 o 6 sul dado (le veterane fedeli sempre). Se il Senato non lo ferma, vince la partita; se perde, muore." % [s.n, nl], {"sen": k})
+				ok = await m.si_no(f, "ribellione", "%s marcia su Roma?" % s.n, "%s ha vinto e comanda %d legioni. Può deporre il comando o ribellarsi: le legioni lo seguono con %d o più sul dado (le veterane fedeli sempre). Se il Senato non lo ferma, vince la partita; se perde, muore." % [s.n, nl, m.fedelta()], {"sen": k})
+			if not ok and "manilia" in S.leggi and nl > 0 and S.ribelle == "":
+				var o := [{"t": "Torna a Roma", "v": ""}]
+				for c in m.guerre(["attiva", "nonpers", "inattiva", "imminente"]):
+					if m.n_flo("g:" + k) >= m.appoggio(c):
+						o.append({"t": "Marcia contro la %s" % m.C[c].n, "d": "forza %d" % m.forza_terra(c), "c": c, "v": c})
+				if o.size() > 1:
+					var c: String = await m.scegli(f, "manilia", "Legge Manilia", "%s ha vinto: con la Legge Manilia può portare l'esercito contro un'altra guerra senza chiedere al Senato." % s.n, o, {"sen": k})
+					if c != "":
+						s.cmd = c
+						s.erase("vinto")
+						if S.guerre[c].stato in ["inattiva", "imminente"]:
+							S.guerre[c].stato = "attiva"
+						m.nota("%s porta l'esercito contro la %s (Legge Manilia)" % [s.n, m.C[c].n], "guerra")
+						continue
 			if ok:
 				await ribellione(m, k)
 			else:
@@ -273,7 +293,7 @@ static func ribellione(m, k: String) -> void:
 		if l.vet and l.fed == k:
 			l.loc = "r"
 			seguono += 1
-		elif m.d6() >= 5:
+		elif m.d6() >= m.fedelta():
 			l.loc = "r"
 			seguono += 1
 		else:

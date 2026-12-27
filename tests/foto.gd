@@ -15,6 +15,10 @@ func _init() -> void:
 	main._menu()
 	await _attesa(10)
 	await _foto("menu")
+	main.scelte.scenario = "tarda"
+	main._prepara("ia")
+	await _attesa(10)
+	await _foto("prepara")
 	main.scelte.ritmo = 0.02
 	main.modo = "ia"
 	main.scelte.fazioni = 5
@@ -36,7 +40,7 @@ func _init() -> void:
 	main._apri("regole")
 	await _attesa(8)
 	await _foto("regole")
-	main._pag = 9
+	main._pag = 14
 	main._regole()
 	await _attesa(8)
 	await _foto("regole2")

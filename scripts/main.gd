@@ -197,6 +197,15 @@ func _prepara(q: String) -> void:
 		e.text_changed.connect(func(t): scelte.nome = t)
 		UI.metti(c, e, Rect2(mx, y + 46, 520, 70))
 		y += 140
+	UI.metti(c, UI.testo("Scenario", 26), Rect2(mx, y, w, 40))
+	var SC := [["antica", "Repubblica Antica", "264 a.C."], ["mezzo", "Repubblica di Mezzo", "146 a.C."], ["tarda", "Repubblica Tarda", "88 a.C."]]
+	var bw: float = minf(420.0, (w - 40) / 3.0)
+	for i in 3:
+		var sc: String = SC[i][0]
+		UI.metti(c, UI.bottone_chiaro("%s · %s" % [SC[i][1], SC[i][2]], func():
+			scelte.scenario = sc
+			_prepara(modo), 22, str(scelte.get("scenario", "antica")) == sc), Rect2(mx + i * (bw + 20), y + 46, bw, 66))
+	y += 130
 	UI.metti(c, UI.testo("Ritmo delle fazioni artificiali", 26), Rect2(mx, y, w, 40))
 	var R := [["Calmo", 1.5], ["Normale", 1.0], ["Svelto", .45]]
 	for i in 3:
@@ -322,7 +331,7 @@ func _avvia_partita() -> void:
 		gg[i].col = i
 	_nuovo_codice()
 	m = _nuovo_motore()
-	m.nuova({"modo": modo}, gg)
+	m.nuova({"modo": modo, "scenario": str(scelte.get("scenario", "antica"))}, gg)
 	m.prepara_scenario()
 	if modo == "solo":
 		_rinomina_neutrali()

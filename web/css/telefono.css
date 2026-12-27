@@ -1,0 +1,52 @@
+@font-face { font-family: 'Titoli'; src: url('../font/Cinzel_600.ttf'); }
+@font-face { font-family: 'Testo'; src: url('../font/Garamond_500.ttf'); font-weight: 500; }
+@font-face { font-family: 'Testo'; src: url('../font/Garamond_700.ttf'); font-weight: 700; }
+:root { --ink: #33200f; --rosso: #8c2219; --perg: #f5e8cc; --perg2: #e3d1ad; --oro: #cc9e33; --oro2: #f2d173; --notte: #21140c; --grigio: #6b5948; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+html, body { margin: 0; height: 100%; background: #e9d9b6; color: var(--ink); font: 500 19px/1.25 'Testo', serif; }
+input { -webkit-user-select: text; user-select: text; }
+#app { max-width: 600px; margin: 0 auto; height: 100dvh; display: flex; flex-direction: column; }
+b { font-weight: 700; }
+.testa { background: var(--notte); color: var(--perg); padding: 8px 12px; padding-top: max(8px, env(safe-area-inset-top)); display: flex; align-items: center; gap: 10px; border-bottom: 4px solid var(--oro); flex: none; }
+.testa .nome { font: 21px 'Titoli'; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.testa .turno { font: 15px 'Titoli'; opacity: .85; white-space: nowrap; }
+.pallino { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--oro); flex: none; }
+.cosa { background: var(--rosso); color: var(--perg); font: 18px/1.15 'Titoli'; padding: 9px 14px; flex: none; }
+.cosa.fermo { background: #7a6a58; }
+.stato { display: flex; justify-content: space-around; padding: 4px 8px; flex: none; font: 15px 'Titoli'; background: var(--perg2); }
+.corpo { flex: 1; min-height: 0; overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 9px; scrollbar-width: none; }
+.corpo::-webkit-scrollbar { display: none; }
+.nota { background: var(--perg); border: 2px solid var(--oro); border-radius: 10px; padding: 10px 13px; }
+.titoletto { font: 17px 'Titoli'; color: var(--rosso); }
+.opz { display: flex; gap: 10px; align-items: center; background: var(--perg); border: 2px solid var(--oro); border-radius: 10px; padding: 8px 10px; min-height: 52px; }
+.opz.sel { background: var(--rosso); color: var(--perg); border-color: var(--oro2); }
+.opz.sel .d { color: var(--perg2); }
+.opz img { width: 86px; border-radius: 5px; flex: none; }
+.opz .t { font-weight: 700; }
+.opz .d { font-size: 15px; color: var(--grigio); }
+.numero { font: 64px 'Titoli'; text-align: center; color: var(--rosso); }
+.riga { display: flex; gap: 6px; align-items: center; }
+.riga .n { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.riga .v { width: 40px; text-align: center; font: 20px 'Titoli'; color: var(--rosso); }
+button { font: 18px 'Titoli'; border: 2px solid var(--oro); border-radius: 9px; padding: 11px 8px; background: var(--perg); color: var(--rosso); flex: 1; box-shadow: 0 2px 0 rgba(0,0,0,.2); }
+button.ok { background: var(--rosso); color: var(--perg); }
+button.pic { flex: none; min-width: 46px; padding: 8px 6px; }
+button:disabled { background: #c9bba3; color: #f5efe2; box-shadow: none; }
+.piede { flex: none; padding: 8px 10px; display: flex; gap: 10px; }
+.schede { flex: none; display: flex; background: var(--notte); padding-bottom: env(safe-area-inset-bottom); }
+.schede div { flex: 1; text-align: center; color: rgba(245,232,204,.6); font: 16px 'Titoli'; padding: 12px 4px; border-top: 4px solid transparent; }
+.schede div.qui { color: var(--perg); border-top-color: var(--oro); background: rgba(255,255,255,.07); }
+table { border-collapse: collapse; width: 100%; background: var(--perg); font-size: 16px; }
+td, th { border-bottom: 1px solid var(--perg2); text-align: center; padding: 5px 2px; }
+th { font: 12px 'Titoli'; color: var(--grigio); }
+td.n { text-align: left; font-weight: 700; max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+td.u { text-align: left; font-size: 13px; color: var(--rosso); font-style: italic; }
+.carte { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.carte img { width: 100%; border-radius: 6px; }
+.ingresso { padding: 22px 18px; display: flex; flex-direction: column; gap: 14px; justify-content: center; height: 100%; background: url('../senato.webp') center top / cover; }
+.ingresso img.logo { width: 92%; margin: 0 auto; }
+input { font: 24px 'Titoli'; color: var(--ink); padding: 12px; border: 2px solid var(--oro); border-radius: 10px; width: 100%; background: #fff; text-align: center; }
+.errore { color: #fff; background: var(--rosso); padding: 6px 10px; border-radius: 8px; }
+.log { font-size: 16px; border-bottom: 1px solid var(--perg2); padding: 3px 0; }
+#grande { position: fixed; inset: 0; background: rgba(20,10,4,.92); z-index: 9; display: flex; align-items: center; justify-content: center; padding: 14px; }
+#grande img { max-width: 96vw; max-height: 80vh; border-radius: 8px; }

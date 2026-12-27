@@ -1,0 +1,1035 @@
+class_name Motore
+extends Node
+## Tutte le regole di Republic of Rome (2ª edizione, Living Rules 1.07), scenario Repubblica Antica.
+## La partita è una sequenza di fasi scritte come una storia: quando serve una decisione di una fazione
+## il motore si ferma (chiedi) finché la risposta arriva dal tavolo, da un telefono o dalla IA.
+## Lo stato S è un dizionario semplice: si salva in JSON all'inizio di ogni fase e da lì si riprende.
+
+signal cambiato
+signal risposto
+
+static var C := {}            # carte
+static var TAB_EVENTI := {}
+const FASI := ["mortalita", "rendite", "foro", "popolazione", "senato", "combattimento", "rivoluzione"]
+const NOMI_FASI := {"mortalita": "Mortalità", "rendite": "Rendite", "foro": "Foro", "popolazione": "Popolazione", "senato": "Senato", "combattimento": "Combattimento", "rivoluzione": "Rivoluzione"}
+const UFFICI := ["dittatore", "console_roma", "console_campo", "censore", "magister"]
+const NOMI_UFFICI := {"dittatore": "Dittatore", "console_roma": "Console di Roma", "console_campo": "Console sul campo", "censore": "Censore", "magister": "Maestro della cavalleria"}
+const FAZIONI := ["Rossi", "Azzurri", "Verdi", "Gialli", "Porpora", "Bianchi"]
+const CRT := {3: ["S", 99, 99], 4: ["S", 4, 4], 5: ["S", 3, 3], 6: ["S", 2, 2], 7: ["S", 1, 1], 8: ["P", 5, 5], 9: ["P", 4, 4], 10: ["P", 3, 3], 11: ["P", 2, 2], 12: ["P", 1, 1], 13: ["P", 0, 0], 14: ["V", 4, 4], 15: ["V", 3, 3], 16: ["V", 2, 2], 17: ["V", 1, 1], 18: ["V", 0, 0]}
+const APPELLO := {2: -99, 3: -16, 4: -12, 5: -8, 6: -4, 7: 0, 8: 4, 9: 8, 10: 12, 11: 16, 12: 99}
+const GIOCHI := [["Corse e dadi", 7, 1], ["Festa di sangue", 13, 2], ["Gladiatori", 18, 3]]
+const LEGGI_AGRARIE := {1: {"costo": 20, "pro": 2, "co": 1, "contro": 1, "dis": 1}, 2: {"costo": 5, "pro": 2, "co": 1, "contro": 1, "dis": 2}, 3: {"costo": 10, "pro": 4, "co": 2, "contro": 2, "dis": 3}}
+
+var S := {}
+var nd := 0
+var ritmo := 0.0                # pausa delle decisioni IA (0 nelle prove)
+var senato_obj
+var foro_obj
+var finito := false
+var rng := RandomNumberGenerator.new()
+static var stampa := false
+
+static func carica() -> void:
+	if not C.is_empty():
+		return
+	var j: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/dati/carte.json"))
+	C = j.carte
+	for k in j.eventi_er:
+		TAB_EVENTI[int(k)] = j.eventi_er[k]
+
+## Godot legge i numeri del JSON come decimali: li rimette interi dove servono
+static func intero(v: Variant) -> Variant:
+	if v is float and v == floor(v):
+		return int(v)
+	if v is Array:
+		return v.map(func(x): return intero(x))
+	if v is Dictionary:
+		var d := {}
+		for k in v:
+			d[k] = intero(v[k])
+		return d
+	return v
+
+func _init() -> void:
+	carica()
+	rng.randomize()
+	senato_obj = Senato.new(self)
+	foro_obj = Foro.new(self)
+
+# ================================================================ dadi e registro
+func d6(n := 1) -> int:
+	var t := 0
+	for i in n:
+		t += rng.randi_range(1, 6)
+	return t
+func dadi(n: int) -> Array:
+	var a := []
+	for i in n:
+		a.append(rng.randi_range(1, 6))
+	return a
+## i Cattivi presagi tolgono 1 a quasi tutti i tiri
+func presagi() -> int:
+	return int(S.get("presagi", 0))
+func nota(t: String, tipo := "") -> void:
+	S.log.append([S.turno, t, tipo])
+	if stampa:
+		print("[%d %s] %s" % [S.turno, S.fase, t])
+	if S.log.size() > 400:
+		S.log = S.log.slice(-400)
+	if tipo != "":
+		S.ultimo = {"t": t, "tipo": tipo, "n": S.log.size()}
+	cambiato.emit()
+func nome(k: String) -> String:
+	return S.sen[k].n if S.sen.has(k) else k
+func nome_f(f: int) -> String:
+	return S.f[f].nome if f >= 0 else "il Foro"
+
+# ================================================================ decisioni
+## Chiede una decisione a una fazione e aspetta la risposta.
+## d = {q: tag per la IA, k: "scelta"|"multi"|"numero"|"tesoro", t: titolo, s: spiegazione, o: opzioni}
+func chiedi(f: int, d: Dictionary) -> Variant:
+	nd += 1
+	d.nd = nd
+	if not d.has("k"):
+		d.k = "scelta"
+	var g: Dictionary = S.f[f]
+	if g.ia:
+		if ritmo > 0:
+			g.pend = d
+			g.pensa = true
+			cambiato.emit()
+			await Engine.get_main_loop().create_timer(ritmo * (0.6 + randf() * 0.8)).timeout
+			g.pensa = false
+		g.pend = null
+		var r: Variant = IA.rispondi(self, f, d)
+		return _valida(d, r)
+	g.pend = d
+	g.risp = null
+	cambiato.emit()
+	while true:
+		var x: Array = await risposto
+		if x[0] == f and x[1] == d.nd:
+			break
+	var v: Variant = g.risp
+	g.pend = null
+	g.risp = null
+	return v
+func rispondi(f: int, n: int, v: Variant) -> bool:
+	if f < 0 or f >= S.f.size():
+		return false
+	var g: Dictionary = S.f[f]
+	if g.pend == null or int(g.pend.nd) != n:
+		return false
+	var ok: Variant = _valida(g.pend, v)
+	if ok == null:
+		return false
+	g.risp = ok
+	risposto.emit([f, n])
+	return true
+func _valida(d: Dictionary, v: Variant) -> Variant:
+	match d.k:
+		"scelta":
+			if (v is int or v is float) and int(v) >= 0 and int(v) < d.o.size():
+				return int(v)
+			return 0
+		"multi":
+			if not v is Array:
+				return []
+			var r := []
+			for x in v:
+				if (x is int or x is float) and int(x) >= 0 and int(x) < d.o.size() and not r.has(int(x)):
+					r.append(int(x))
+			return r.slice(0, int(d.get("max", 99)))
+		"numero":
+			if not (v is int or v is float):
+				return int(d.get("min", 0))
+			return clampi(int(v), int(d.get("min", 0)), int(d.get("max", 0)))
+		"tesoro":
+			return v if v is Dictionary else {}
+	return v
+func scegli(f: int, q: String, t: String, s: String, o: Array, extra := {}) -> Variant:
+	## comodità: restituisce direttamente il valore v dell'opzione scelta
+	if o.is_empty():
+		return null
+	var d := {"q": q, "t": t, "s": s, "o": o}
+	d.merge(extra)
+	var i: int = await chiedi(f, d)
+	return o[i].get("v")
+func numero(f: int, q: String, t: String, s: String, mn: int, mx: int, extra := {}) -> int:
+	if mx <= mn:
+		return mn
+	var d := {"q": q, "k": "numero", "t": t, "s": s, "min": mn, "max": mx}
+	d.merge(extra)
+	return await chiedi(f, d)
+func si_no(f: int, q: String, t: String, s: String, extra := {}) -> bool:
+	return await scegli(f, q, t, s, [{"t": "Sì", "v": true}, {"t": "No", "v": false}], extra)
+
+# ================================================================ nuova partita
+## giocatori: [{nome, ia, liv, uid, col}]
+func nuova(cfg: Dictionary, giocatori: Array) -> void:
+	S = {"cfg": cfg, "turno": 0, "fase": "inizio", "f": [], "sen": {}, "mazzo": [], "scarti": [], "foro_sen": [], "curia_sen": [], "curia_conc": [], "foro_conc": [], "capi_curia": [],
+		"guerre": {}, "ordine_guerre": [], "prov": {}, "foro_prov": [], "leg": [], "flo": [], "tesoro": 100, "disordini": 0, "eventi": {}, "leggi": [], "agrarie": [], "carenza": 0, "noreclute": false,
+		"presagi": 0, "log": [], "fine": false, "vincitore": -1, "esito": "", "era_finita": false, "mod_combattimento": [], "ultimo": {}, "accordi": [], "rancori": {}, "ribelle": "", "cfl": "",
+		"dado": [], "voto": {}, "aula": {}, "seq": 0}
+	for i in giocatori.size():
+		var p: Dictionary = giocatori[i]
+		S.f.append({"nome": p.get("nome", FAZIONI[i]), "col": p.get("col", i), "ia": p.get("ia", false), "liv": p.get("liv", 2), "uid": p.get("uid", ""), "volto": p.get("volto", i),
+			"tesoro": 0, "mano": [], "capo": "", "pend": null, "risp": null, "pensa": false, "neutrale": p.get("neutrale", ""), "carattere": p.get("carattere", IA.carattere(i)), "fama": 0})
+	for n in 25:
+		S.leg.append({"n": n + 1, "vet": false, "fed": "", "loc": "pool"})
+		S.flo.append({"n": n + 1, "loc": "pool"})
+	for i in 4:
+		S.leg[i].loc = "roma"
+
+func _crea_senatore(cid: String) -> String:
+	var c: Dictionary = C[cid]
+	var k := cid
+	S.sen[k] = {"k": k, "n": c.n, "id": str(c.id), "num": int(str(c.id).to_int()), "carta": cid, "fam": cid if c.t == "fam" else "", "sta": cid if c.t == "sta" else "",
+		"mil": int(c.mil), "ora": int(c.ora), "lea": int(c.lea), "inf": int(c.inf), "pop": int(c.get("pop", 0)), "cav": 0, "tes": 0, "f": -1, "dove": "foro",
+		"uff": "", "exc": false, "corr": false, "magg": false, "conc": [], "cmd": "", "rib": false, "prig": false, "corrotte": []}
+	return k
+
+## Scenario Repubblica Antica (3.01)
+func prepara_scenario() -> void:
+	var nf: int = S.f.size()
+	var er := []
+	var mr := []
+	for k in C:
+		if C[k].get("era", "") == "er" and C[k].t in ["fam", "sta", "guerra", "capo", "conc", "intr", "legge", "evf"]:
+			er.append(k)
+		elif C[k].get("era", "") == "mr" and C[k].t in ["fam", "sta", "guerra", "capo", "conc", "intr", "legge", "evf"]:
+			mr.append(k)
+	er.sort()
+	er.erase("er03")
+	_metti_guerra("er03", "inattiva")
+	var fam := er.filter(func(k): return C[k].t == "fam")
+	for k in fam:
+		er.erase(k)
+	_mescola(fam)
+	var extra := {"Conservatori": 2, "Populisti": 1}
+	for i in nf:
+		var n: int = 3 + int(extra.get(S.f[i].neutrale, 0))
+		for j in n:
+			var k: String = _crea_senatore(fam.pop_back())
+			S.sen[k].f = i
+			S.sen[k].dove = "roma"
+	er.append_array(fam)
+	_mescola(er)
+	# tre carte fazione a testa: le carte del Foro si scartano e si rimescolano
+	var via := []
+	for i in nf:
+		while S.f[i].mano.size() < 3 and not er.is_empty():
+			var k: String = er.pop_back()
+			if carta_fazione(k):
+				S.f[i].mano.append(k)
+			else:
+				via.append(k)
+	er.append_array(via)
+	_mescola(er)
+	_mescola(mr)
+	var fondo := mr.slice(0, 6)
+	for i in 6:
+		fondo.append(er.pop_back())
+	fondo.append("lr14")
+	_mescola(fondo)
+	# il mazzo si pesca dalla fine: il fondo va all'inizio dell'array
+	S.mazzo = fondo + er
+	# console di Roma provvisorio
+	var gettoni := _gettoni()
+	_mescola(gettoni)
+	for g in gettoni:
+		var s := _sen_con_numero(g)
+		if s != "":
+			S.sen[s].uff = "console_roma"
+			S.sen[s].exc = true
+			S.sen[s].inf += 5
+			nota("%s diventa Console di Roma provvisorio" % nome(s), "ufficio")
+			break
+
+func carta_fazione(k: String) -> bool:
+	return C[k].t in ["sta", "conc", "intr", "legge"]
+func _gettoni() -> Array:
+	var g := []
+	for i in range(1, 31):
+		g.append(i)
+	g.append_array([0, 0, 0, 0, -2, -2])
+	return g
+func _mescola(a: Array) -> void:
+	for i in range(a.size() - 1, 0, -1):
+		var j := rng.randi_range(0, i)
+		var t = a[i]
+		a[i] = a[j]
+		a[j] = t
+func _sen_con_numero(n: int) -> String:
+	var L := []
+	for k in S.sen:
+		var s: Dictionary = S.sen[k]
+		if s.num == n and s.f >= 0 and s.dove != "morto":
+			L.append(k)
+	if L.is_empty():
+		return ""
+	return L[rng.randi_range(0, L.size() - 1)]
+
+# ================================================================ consultazioni dello stato
+func vivi(f := -99) -> Array:
+	var L := []
+	for k in S.sen:
+		var s: Dictionary = S.sen[k]
+		if s.dove in ["morto", "foro", "curia", "mazzo"]:
+			continue
+		if f == -99 or s.f == f:
+			L.append(k)
+	return L
+func in_roma(f := -99) -> Array:
+	return vivi(f).filter(func(k): return S.sen[k].dove == "roma" and not S.sen[k].rib)
+func voti(k: String) -> int:
+	var s: Dictionary = S.sen[k]
+	return s.ora + s.cav if s.dove == "roma" else 0
+func voti_f(f: int) -> int:
+	var t := 0
+	for k in in_roma(f):
+		t += voti(k)
+	return t
+func influenza_f(f: int) -> int:
+	var t := 0
+	for k in vivi(f):
+		if not S.sen[k].rib and not S.sen[k].prig:
+			t += S.sen[k].inf
+	return t
+func ufficio(u: String) -> String:
+	for k in vivi():
+		if S.sen[k].uff == u:
+			return k
+	return ""
+func hrao(escludi := []) -> String:
+	for u in UFFICI:
+		var k := ufficio(u)
+		if k != "" and S.sen[k].dove == "roma" and not escludi.has(k):
+			return k
+	var best := ""
+	for k in in_roma():
+		if escludi.has(k):
+			continue
+		if best == "" or _piu_alto(k, best):
+			best = k
+	return best
+func _piu_alto(a: String, b: String) -> bool:
+	var x: Dictionary = S.sen[a]
+	var y: Dictionary = S.sen[b]
+	if x.inf != y.inf:
+		return x.inf > y.inf
+	if x.ora != y.ora:
+		return x.ora > y.ora
+	return x.num < y.num
+func f_hrao() -> int:
+	var k := hrao()
+	return S.sen[k].f if k != "" else 0
+## ordine di gioco: dall'HRAO in senso orario
+func giro(da := -1) -> Array:
+	if da < 0:
+		da = f_hrao()
+	var L := []
+	for i in S.f.size():
+		L.append((da + i) % S.f.size())
+	return L
+func capo_f(f: int) -> String:
+	var k: String = S.f[f].capo
+	if k != "" and S.sen.has(k) and S.sen[k].f == f and S.sen[k].dove != "morto":
+		return k
+	return ""
+func dell_era(k: String) -> String:
+	return C[k].get("era", "er")
+
+# ---------------------------------------------------------------- guerre
+func _metti_guerra(cid: String, stato: String) -> void:
+	S.guerre[cid] = {"stato": stato, "vn": false, "capi": [], "nuova": true}
+	S.ordine_guerre.append(cid)
+func guerre(stati := ["attiva", "nonpers"]) -> Array:
+	return S.ordine_guerre.filter(func(c): return S.guerre.has(c) and stati.has(S.guerre[c].stato))
+func attive() -> Array:
+	return guerre(["attiva", "nonpers"])
+func n_attive() -> int:
+	var n := attive().size()
+	if S.ribelle != "":
+		n += 1
+	return n
+func molt(cid: String) -> int:
+	var sr: String = C[cid].serie
+	var n := 0
+	for c in attive():
+		if C[c].serie == sr:
+			n += 1
+	if S.guerre[cid].stato in ["attiva", "nonpers"]:
+		return maxi(n, 1)
+	return 1
+func forza_terra(cid: String) -> int:
+	var g: Dictionary = S.guerre[cid]
+	var f: int = int(C[cid].land) * molt(cid)
+	for c in g.capi:
+		f += int(C[c].f)
+	return f
+func forza_mare(cid: String) -> int:
+	var g: Dictionary = S.guerre[cid]
+	if g.vn or int(C[cid].nav) == 0:
+		return 0
+	var f: int = int(C[cid].nav) * molt(cid)
+	for c in g.capi:
+		f += int(C[c].f)
+	return f
+func appoggio(cid: String) -> int:
+	return int(C[cid].fs)
+func siccita() -> int:
+	var n: int = int(S.eventi.get("siccita", 0))
+	for c in S.ordine_guerre:
+		if S.guerre.has(c) and C[c].sic and S.guerre[c].stato != "imminente":
+			if S.guerre[c].stato != "inattiva" or true:
+				n += 1
+	return n
+## una guerra è "matching" con le altre della stessa serie: si combatte prima la più vecchia
+func guerra_attaccabile(cid: String, gia := []) -> bool:
+	var sr: String = C[cid].serie
+	for c in attive():
+		if c != cid and C[c].serie == sr and int(C[c].num) < int(C[cid].num) and not gia.has(c):
+			if S.guerre[cid].stato in ["attiva", "nonpers"]:
+				return false
+	return true
+
+# ---------------------------------------------------------------- legioni e flotte
+func leg_a(loc: String) -> Array:
+	return S.leg.filter(func(l): return l.loc == loc)
+func flo_a(loc: String) -> Array:
+	return S.flo.filter(func(l): return l.loc == loc)
+func n_leg(loc: String) -> int:
+	return leg_a(loc).size()
+func n_flo(loc: String) -> int:
+	return flo_a(loc).size()
+func forza_leg(loc: String) -> int:
+	var t := 0
+	for l in leg_a(loc):
+		t += 2 if l.vet else 1
+	return t
+func costo_unita() -> int:
+	return 10 + 10 * int(S.carenza)
+func esistenti_leg() -> int:
+	return S.leg.filter(func(l): return l.loc != "pool").size()
+func esistenti_flo() -> int:
+	return S.flo.filter(func(l): return l.loc != "pool").size()
+func mil_comandante(k: String) -> int:
+	var s: Dictionary = S.sen[k]
+	var m: int = s.mil
+	if s.uff == "dittatore":
+		var mh := ufficio("magister")
+		if mh != "" and not S.sen[mh].prig:
+			m += S.sen[mh].mil
+	return m
+## forza di un esercito romano: legioni (veterane doppie) + MIL del comandante, che non supera le legioni
+func forza_attacco(k: String, mare: bool) -> int:
+	var loc := "g:" + k
+	var u := n_flo(loc) if mare else forza_leg(loc)
+	return u + mini(mil_comandante(k), u)
+
+# ================================================================ la partita
+func gioca() -> void:
+	if S.fase == "inizio":
+		await _avvio()
+	var i := FASI.find(S.fase)
+	if i < 0:
+		i = 0
+	while not S.fine:
+		S.fase = FASI[i]
+		S.seq += 1
+		salva_punto()
+		nota("%s del turno %d" % [NOMI_FASI[S.fase], S.turno], "fase")
+		match S.fase:
+			"mortalita": await fase_mortalita()
+			"rendite": await fase_rendite()
+			"foro": await foro_obj.fase()
+			"popolazione": await fase_popolazione()
+			"senato": await senato_obj.fase()
+			"combattimento": await fase_combattimento()
+			"rivoluzione": await fase_rivoluzione()
+		if S.fine:
+			break
+		i += 1
+		if i >= FASI.size():
+			i = 0
+			S.turno += 1
+	cambiato.emit()
+
+var punto := ""
+func salva_punto() -> void:
+	var s := S.duplicate(true)
+	for g in s.f:
+		g.pend = null
+		g.risp = null
+		g.pensa = false
+	punto = JSON.stringify(s)
+
+func _avvio() -> void:
+	S.turno = 1
+	nota("Inizia la Repubblica Antica: 1ª Guerra Punica tra le guerre inattive", "fase")
+	for f in giro():
+		await scegli_capo(f, true)
+	for f in giro():
+		await gioca_carte(f, "inizio")
+	S.fase = "mortalita"
+
+func scegli_capo(f: int, primo := false) -> void:
+	var L := vivi(f)
+	if L.is_empty():
+		return
+	var o := []
+	for k in L:
+		var s: Dictionary = S.sen[k]
+		o.append({"t": s.n, "d": "INF %d  ORA %d  MIL %d" % [s.inf, s.ora, s.mil], "c": s.carta, "v": k, "sen": k})
+	var k: String = await scegli(f, "capo", "Scegli il capo della tua fazione" if primo else "Nuovo capo della fazione", "Il capo prende 3 talenti a turno invece di 1 e non può essere convinto a cambiare fazione.", o)
+	if k != S.f[f].capo:
+		S.f[f].capo = k
+		nota("%s guida i %s" % [nome(k), nome_f(f)])
+
+# ---------------------------------------------------------------- statisti e concessioni (inizio e Rivoluzione)
+func statista_giocabile(f: int, cid: String) -> bool:
+	var id := str(C[cid].id)
+	var num := id.to_int()
+	for k in S.sen:
+		var s: Dictionary = S.sen[k]
+		if s.dove == "morto":
+			continue
+		if s.sta != "" and s.sta != cid and str(C[s.sta].id).to_int() == num and not (num in [25, 29]):
+			return false
+		if s.sta == "" and s.fam != "" and s.num == num and s.f >= 0 and s.f != f and s.dove != "foro":
+			if not (num in [25, 29] and _fratello_in_gioco(cid)):
+				return false
+	return true
+func _fratello_in_gioco(cid: String) -> bool:
+	for k in S.sen:
+		if S.sen[k].sta != "" and S.sen[k].sta != cid and str(C[S.sen[k].sta].id).to_int() == str(C[cid].id).to_int() and S.sen[k].dove != "morto":
+			return true
+	return false
+func gioca_statista(f: int, cid: String) -> void:
+	S.f[f].mano.erase(cid)
+	var num := str(C[cid].id).to_int()
+	var fam_k := ""
+	for k in S.sen:
+		var s: Dictionary = S.sen[k]
+		if s.sta == "" and s.fam != "" and s.num == num and s.dove != "morto" and (s.f == f or s.dove == "foro"):
+			fam_k = k
+	var c: Dictionary = C[cid]
+	if fam_k != "":
+		var s: Dictionary = S.sen[fam_k]
+		var nuovo := {"n": c.n, "id": str(c.id), "sta": cid, "carta": cid, "mil": int(c.mil), "ora": int(c.ora), "lea": int(c.lea), "inf": maxi(int(c.inf), s.inf), "pop": maxi(int(c.get("pop", 0)), s.pop)}
+		s.merge(nuovo, true)
+		s.f = f
+		if s.dove == "foro":
+			s.dove = "roma"
+			S.foro_sen.erase(fam_k)
+		nota("%s entra in gioco sopra la famiglia %s" % [c.n, C[s.fam].n], "statista")
+	else:
+		var k := _crea_senatore(cid)
+		S.sen[k].f = f
+		S.sen[k].dove = "roma"
+		S.sen[k].fam = ""
+		nota("%s entra in gioco con i %s" % [c.n, nome_f(f)], "statista")
+
+func gioca_carte(f: int, quando: String) -> void:
+	while true:
+		var o := []
+		for cid in S.f[f].mano:
+			var c: Dictionary = C[cid]
+			if c.t == "sta" and statista_giocabile(f, cid):
+				o.append({"t": "Gioca " + c.n, "d": "Statista: entra nella tua fazione", "c": cid, "v": ["sta", cid]})
+			elif c.t == "conc" and not (c.get("x", "") == "agrario" and S.agrarie.is_empty()):
+				for k in vivi(f):
+					if not S.sen[k].rib:
+						o.append({"t": "%s a %s" % [c.n, nome(k)], "d": "Concessione: %s" % ("rende %d talenti a turno" % c.r if c.r > 0 else "rende quando si arruola"), "c": cid, "v": ["conc", cid, k], "sen": k})
+		if o.is_empty():
+			return
+		o.append({"t": "Basta così", "v": ["fine"]})
+		var v: Array = await scegli(f, "carte", "Statisti e concessioni", "Puoi giocare dalla mano gli statisti e assegnare le concessioni ai tuoi senatori.", o)
+		if v[0] == "fine":
+			return
+		if v[0] == "sta":
+			gioca_statista(f, v[1])
+		else:
+			S.f[f].mano.erase(v[1])
+			S.sen[v[2]].conc.append(v[1])
+			nota("%s riceve la concessione %s" % [nome(v[2]), C[v[1]].n], "concessione")
+
+# ---------------------------------------------------------------- morte
+func estrai_gettoni(n: int) -> Array:
+	var sacco := _gettoni()
+	_mescola(sacco)
+	var usciti := []
+	var da := n
+	while da > 0 and not sacco.is_empty():
+		var g: int = sacco.pop_back()
+		if g == -2:
+			sacco.append(-2)
+			_mescola(sacco)
+			da += 1
+		elif g > 0:
+			usciti.append(g)
+		da -= 1
+	return usciti
+func morte(k: String, motivo: String) -> void:
+	var s: Dictionary = S.sen[k]
+	if s.dove == "morto":
+		return
+	var f: int = s.f
+	nota("Muore %s (%s)" % [s.n, motivo], "morte")
+	if S.ribelle == k:
+		await ribellione_fallita()
+	if S.cfl == k:
+		S.cfl = ""
+	for c in s.conc:
+		S.foro_conc.append(c)
+	s.conc = []
+	for p in S.prov:
+		if S.prov[p].gov == k:
+			_libera_provincia(p)
+	if s.cmd != "":
+		for l in S.leg:
+			if l.loc == "g:" + k:
+				l.loc = "w:" + s.cmd
+		for l in S.flo:
+			if l.loc == "g:" + k:
+				l.loc = "w:" + s.cmd
+		s.cmd = ""
+	for l in S.leg:
+		if l.fed == k:
+			l.fed = ""
+	var era_capo: bool = f >= 0 and S.f[f].capo == k
+	if s.uff == "magister":
+		pass
+	s.uff = ""
+	if s.sta != "":
+		# lo statista esce per sempre; la famiglia sotto di lui subisce la morte normale
+		s.dove = "morto"
+		if s.fam != "":
+			var nk: String = s.fam
+			var nuovo: String = k + "_" + str(S.seq) + str(rng.randi())
+			S.sen[nuovo] = _scheda_famiglia(s.fam, nuovo)
+			if era_capo:
+				S.sen[nuovo].f = f
+				S.sen[nuovo].dove = "roma"
+				S.f[f].capo = nuovo
+			else:
+				S.sen[nuovo].dove = "curia"
+				S.curia_sen.append(nuovo)
+		elif era_capo:
+			S.f[f].capo = ""
+		return
+	# famiglia: se era capo resta nella fazione (il nuovo capofamiglia), altrimenti va in fondo alla Curia
+	var base: Dictionary = _scheda_famiglia(s.fam, k)
+	if era_capo:
+		base.f = f
+		base.dove = "roma"
+	else:
+		base.f = -1
+		base.dove = "curia"
+		S.curia_sen.push_front(k)
+	S.sen[k] = base
+func _scheda_famiglia(cid: String, k: String) -> Dictionary:
+	var c: Dictionary = C[cid]
+	return {"k": k, "n": c.n, "id": str(c.id), "num": int(c.id), "carta": cid, "fam": cid, "sta": "", "mil": int(c.mil), "ora": int(c.ora), "lea": int(c.lea), "inf": int(c.inf), "pop": 0, "cav": 0, "tes": 0,
+		"f": -1, "dove": "curia", "uff": "", "exc": false, "corr": false, "magg": false, "conc": [], "cmd": "", "rib": false, "prig": false, "corrotte": []}
+func _libera_provincia(p: String) -> void:
+	S.prov[p].gov = ""
+	S.prov[p].term = 0
+	if not S.foro_prov.has(p):
+		S.foro_prov.append(p)
+func uccidi_gettoni(n: int, motivo: String, filtro: Callable) -> void:
+	for g in estrai_gettoni(n):
+		var k := _sen_con_numero(g)
+		if k != "" and filtro.call(k):
+			await morte(k, motivo)
+
+# ================================================================ I. MORTALITÀ
+func fase_mortalita() -> void:
+	# le guerre imminenti diventano attive (una per serie, nell'ordine)
+	var viste := {}
+	var imm := guerre(["imminente"])
+	imm.sort_custom(func(a, b): return int(C[a].num) < int(C[b].num))
+	for c in imm:
+		var sr: String = C[c].serie
+		if not viste.has(sr):
+			viste[sr] = true
+			S.guerre[c].stato = "attiva"
+			nota("La %s diventa attiva" % C[c].n, "guerra")
+	for c in S.guerre:
+		S.guerre[c].nuova = false
+	var g := estrai_gettoni(1)
+	if g.is_empty():
+		nota("Nessun senatore muore quest'anno")
+	for n in g:
+		var k := _sen_con_numero(n)
+		if k == "":
+			nota("Esce il numero %d: nessun senatore in gioco" % n)
+		else:
+			await morte(k, "morte naturale")
+
+# ================================================================ II. RENDITE
+func fase_rendite() -> void:
+	var entr := {}
+	for f in S.f.size():
+		entr[f] = 0
+	# rendita personale
+	for k in vivi():
+		var s: Dictionary = S.sen[k]
+		if s.rib or s.prig or s.f < 0:
+			continue
+		var r: int = 3 if capo_f(s.f) == k else 1
+		r += s.cav
+		for c in s.conc:
+			var cc: Dictionary = C[c]
+			if cc.r > 0:
+				var x: int = cc.r
+				# grano in tempo di siccità: rendita moltiplicata ma il popolo non perdona (solo chi se lo può permettere)
+				if cc.get("x", "") == "grano" and siccita() > 0 and s.pop - 1 - siccita() >= 2:
+					x *= 1 + siccita()
+					s.pop = maxi(s.pop - 1 - siccita(), -9)
+					nota("%s specula sul grano durante la siccità" % s.n)
+				r += x
+				if not s.corrotte.has(c):
+					s.corrotte.append(c)
+		s.tes += r
+		entr[s.f] += r
+	# province: spoglie e sviluppo
+	var tasse := 0
+	var verre: int = 3 * int(S.eventi.get("verre", 0)) + (2 if int(S.eventi.get("verre", 0)) >= 2 else 0)
+	for p in S.prov.keys():
+		var pr: Dictionary = S.prov[p]
+		if pr.gov == "":
+			continue
+		var gv: Dictionary = S.sen[pr.gov]
+		if gv.rib:
+			continue
+		var cp: Dictionary = C[p]
+		var tab: Array = cp.d if pr.svil else cp.u
+		if gv.f >= 0:
+			var prendi: bool = await si_no(gv.f, "spoglie", "Spoglie della provincia: %s" % cp.n, "%s può prendere le spoglie di %s (%s). Chi le prende diventa corrotto e può essere processato." % [gv.n, cp.n, _espr(tab[0])], {"sen": pr.gov, "prov": p})
+			if prendi:
+				var x: int = _tira(tab[0]) - presagi() - verre
+				gv.corr = true
+				if x >= 0:
+					gv.tes += x
+					nota("%s prende %d talenti dalla %s" % [gv.n, x, cp.n])
+				else:
+					tasse += x
+					nota("La %s rende %d: paga lo Stato" % [cp.n, x])
+		if not pr.svil:
+			var t: int = d6() + (0 if gv.corr else 1) - presagi()
+			if t >= 6:
+				pr.svil = true
+				gv.inf += 3
+				nota("%s sviluppa la provincia %s (+3 Influenza)" % [gv.n, cp.n], "provincia")
+		tasse += _tira(tab[1]) - presagi() + verre
+	S.eventi.erase("verre")
+	# entrate dello Stato
+	var prima: int = S.tesoro
+	var entrate := 100 + tasse
+	if S.eventi.has("alleati"):
+		entrate += 50 if int(S.eventi.alleati) == 1 else 75
+		S.eventi.erase("alleati")
+	if S.eventi.has("pergamo_raccolto"):
+		entrate += 50
+		S.eventi.erase("pergamo_raccolto")
+	var uscite := 20 * attive().size()
+	for a in S.agrarie:
+		uscite += LEGGI_AGRARIE[int(a)].costo
+	var unita: int = S.leg.filter(func(l): return l.loc != "pool" and l.loc != "r").size() + S.flo.filter(func(l): return l.loc != "pool" and l.loc != "r").size()
+	uscite += 2 * unita
+	S.prev_rendite = {"entrate": entrate, "uscite": uscite, "guerre": attive().size(), "unita": unita, "tasse": tasse}
+	# manutenzione dei ribelli prima della redistribuzione
+	if S.ribelle != "":
+		await _manutenzione_ribelle()
+	# redistribuzione e contributi
+	for f in giro():
+		await redistribuzione(f, entr[f])
+	S.tesoro += entrate - uscite
+	S.agrarie = S.agrarie.filter(func(a): return int(a) != 1)
+	nota("Stato: +%d entrate, -%d spese (guerre %d, unità %d). Tesoro %d" % [entrate, uscite, attive().size(), unita, S.tesoro], "tesoro")
+	if S.tesoro < 0:
+		await bancarotta()
+		return
+	# accordi pubblici in talenti si pagano adesso
+	await Accordi.paga(self)
+	# governatori che tornano
+	for p in S.prov.keys():
+		var pr: Dictionary = S.prov[p]
+		if pr.gov != "" and not S.sen[pr.gov].rib:
+			pr.term -= 1
+			if pr.term <= 0:
+				var gv: Dictionary = S.sen[pr.gov]
+				gv.dove = "roma" if gv.f >= 0 else "foro"
+				if gv.f < 0:
+					S.foro_sen.append(pr.gov)
+				gv.torna = S.turno
+				nota("%s torna a Roma dalla %s" % [gv.n, C[p].n])
+				for l in S.leg:
+					if l.loc == "p:" + p:
+						pass
+				_libera_provincia(p)
+
+func _espr(e: Array) -> String:
+	var n: int = e[0]
+	var b: int = e[1]
+	var s := ("-" if n < 0 else "") + "%dd6" % absi(n)
+	if b > 0:
+		s += "+%d" % b
+	elif b < 0:
+		s += "%d" % b
+	return s
+func _tira(e: Array) -> int:
+	var n: int = e[0]
+	var x := d6(absi(n))
+	return (-x if n < 0 else x) + int(e[1])
+
+func redistribuzione(f: int, entrata: int) -> void:
+	var g: Dictionary = S.f[f]
+	if g.ia:
+		IA.redistribuisci(self, f)
+		return
+	var d := {"q": "tesoro", "k": "tesoro", "t": "Redistribuzione", "s": "Hai incassato %d talenti. Sposta il denaro tra i tuoi senatori e la cassa della fazione (segreta, l'unica che difende dalle persuasioni). Ogni senatore può anche donare allo Stato: 10 talenti +1 Influenza, 25 +3, 50 +7." % entrata}
+	var r: Dictionary = await chiedi(f, d)
+	applica_tesoro(f, r)
+## r = {"tes": {k: nuovo}, "cassa": n, "dona": {k: talenti}}
+func applica_tesoro(f: int, r: Dictionary) -> void:
+	var L := vivi(f).filter(func(k): return not S.sen[k].rib and not S.sen[k].prig)
+	var tot: int = S.f[f].tesoro
+	for k in L:
+		tot += S.sen[k].tes
+	var nuovo: Dictionary = r.get("tes", {})
+	var somma := 0
+	for k in L:
+		somma += maxi(0, int(nuovo.get(k, S.sen[k].tes)))
+	var cassa: int = int(r.get("cassa", S.f[f].tesoro))
+	if somma + cassa != tot or cassa < 0:
+		return
+	for k in L:
+		S.sen[k].tes = maxi(0, int(nuovo.get(k, S.sen[k].tes)))
+	S.f[f].tesoro = cassa
+	var dona: Dictionary = r.get("dona", {})
+	for k in dona:
+		if L.has(k):
+			contributo(k, int(dona[k]))
+func contributo(k: String, t: int) -> void:
+	var s: Dictionary = S.sen[k]
+	t = mini(t, s.tes)
+	if t < 10:
+		return
+	s.tes -= t
+	S.tesoro += t
+	var gain := 7 if t >= 50 else (3 if t >= 25 else 1)
+	s.inf += gain
+	nota("%s dona %d talenti allo Stato (+%d Influenza)" % [s.n, t, gain], "dono")
+
+func bancarotta() -> void:
+	if S.ribelle != "":
+		await fine_ribelle("Lo Stato è in bancarotta mentre %s marcia su Roma" % nome(S.ribelle))
+	else:
+		fine_partita(-1, "Lo Stato è in bancarotta: Roma cade e tutti perdono.")
+
+# ================================================================ IV. POPOLAZIONE
+func fase_popolazione() -> void:
+	var np := guerre(["nonpers"]).size()
+	var sc := siccita()
+	if np + sc > 0:
+		S.disordini += np + sc
+		nota("Disordini +%d (%d guerre non combattute, %d siccità): ora %d" % [np + sc, np, sc, S.disordini], "disordini")
+	var k := hrao()
+	var pop: int = S.sen[k].pop if k != "" else 0
+	var t := dadi(3)
+	S.dado = t
+	var r: int = t[0] + t[1] + t[2] - S.disordini + pop - presagi()
+	nota("Discorso sullo stato della Repubblica di %s: %d (3d6 %d - disordini %d + popolarità %d)" % [nome(k), r, t[0] + t[1] + t[2], S.disordini, pop], "discorso")
+	S.noreclute = false
+	if r < 0:
+		if S.ribelle != "":
+			await fine_ribelle("Il popolo si ribella mentre %s marcia su Roma" % nome(S.ribelle))
+		else:
+			fine_partita(-1, "Il popolo si ribella al Senato: tutti perdono.")
+		return
+	var mod := 0
+	var ms := false
+	var nr := false
+	var mob := false
+	if r >= 18: mod = -3
+	elif r == 17: mod = -2
+	elif r == 16: mod = -1
+	elif r >= 11: mod = 0
+	elif r == 10: mod = 1
+	elif r == 9: mod = 2
+	elif r == 8: mod = 3
+	elif r == 7: mod = 3; ms = true
+	elif r == 6: mod = 4
+	elif r == 5: mod = 4; ms = true
+	elif r == 4: mod = 5
+	elif r == 3: mod = 5; ms = true
+	elif r == 2: mod = 5; nr = true
+	elif r == 1: mod = 5; nr = true; mob = true
+	else: mod = 6; nr = true; mob = true
+	S.disordini = maxi(0, S.disordini + mod)
+	nota("Disordini %s%d: ora %d" % ["+" if mod >= 0 else "", mod, S.disordini], "disordini")
+	if ms:
+		S.carenza += 1
+		nota("Carenza di uomini: arruolare costa %d talenti" % costo_unita(), "evento")
+	if nr:
+		S.noreclute = true
+		nota("Niente reclutamento per questo turno", "evento")
+	if mob:
+		nota("La folla assalta il Senato!", "evento")
+		await uccidi_gettoni(6, "uccisione della folla", func(x): return S.sen[x].dove == "roma")
+
+# ================================================================ VI. COMBATTIMENTO
+func fase_combattimento() -> void:
+	S.mod_combattimento = []
+	var usati := {}        # numeri D/S già applicati per guerra in questo turno
+	var combattute := {}
+	var ordine: Array = S.get("ordine_invii", [])
+	# guerra civile prima di tutto se c'è un ribelle
+	if S.ribelle != "":
+		await Combattimento.civile(self)
+		if S.fine:
+			return
+	var fatti := []
+	for k in ordine:
+		if not S.sen.has(k) or S.sen[k].dove != "campo" or fatti.has(k):
+			continue
+		var cid: String = S.sen[k].cmd
+		for k2 in ordine:
+			if S.sen.has(k2) and S.sen[k2].dove == "campo" and S.sen[k2].cmd == cid and not fatti.has(k2):
+				fatti.append(k2)
+				if S.guerre.has(cid):
+					await Combattimento.battaglia(self, k2, cid, usati, combattute)
+					if S.fine:
+						return
+	# anche i proconsoli già sul campo combattono
+	for k in vivi():
+		var s: Dictionary = S.sen[k]
+		if s.dove == "campo" and not fatti.has(k) and S.guerre.has(s.cmd):
+			fatti.append(k)
+			await Combattimento.battaglia(self, k, s.cmd, usati, combattute)
+			if S.fine:
+				return
+	S.ordine_invii = []
+	# guerre non combattute
+	for c in attive():
+		if not combattute.get(c, false):
+			if S.guerre[c].stato != "nonpers":
+				nota("%s: nessuno la combatte" % C[c].n, "guerra")
+			S.guerre[c].stato = "nonpers"
+		else:
+			S.guerre[c].stato = "attiva"
+	S.eventi.erase("alleatodiserta")
+	S.eventi.erase("nemicodiserta")
+	if n_attive() >= 4:
+		fine_partita(-1, "Quattro guerre attive alla fine del combattimento: la Repubblica crolla e tutti perdono.")
+
+# ================================================================ VII. RIVOLUZIONE
+func fase_rivoluzione() -> void:
+	for f in giro():
+		await gioca_carte(f, "rivoluzione")
+	for f in giro():
+		while S.f[f].mano.size() > 5:
+			var o := []
+			for c in S.f[f].mano:
+				o.append({"t": C[c].n, "c": c, "v": c})
+			var c: String = await scegli(f, "scarta", "Troppe carte in mano", "Puoi tenere al massimo 5 carte: scegline una da scartare.", o)
+			S.f[f].mano.erase(c)
+			S.scarti.append(c)
+	await Combattimento.dichiarazioni(self)
+	if S.cfl != "" and not S.fine and S.sen[S.cfl].dove != "morto":
+		fine_partita(S.sen[S.cfl].f, "%s è Console a vita e sopravvive: i %s vincono." % [nome(S.cfl), nome_f(S.sen[S.cfl].f)])
+
+# ================================================================ guerra civile e fine
+func ribellione_fallita() -> void:
+	var r: String = S.ribelle
+	if r == "":
+		return
+	S.ribelle = ""
+	nota("La rivolta di %s fallisce" % nome(r), "ribelle")
+	for l in S.leg:
+		if l.loc == "r":
+			l.loc = "roma"
+	for k in vivi():
+		if S.sen[k].rib and k != r:
+			await morte(k, "ribelle sconfitto")
+	for k in vivi():
+		if S.sen[k].dove == "campo" and S.sen[k].cmd == "ribelle":
+			S.sen[k].dove = "roma"
+			S.sen[k].cmd = ""
+			for l in S.leg:
+				if l.loc == "g:" + k:
+					l.loc = "roma"
+func fine_ribelle(motivo: String) -> void:
+	var r: String = S.ribelle
+	fine_partita(S.sen[r].f, motivo + ": %s prende il potere e i %s vincono." % [nome(r), nome_f(S.sen[r].f)])
+func fine_partita(f: int, esito: String) -> void:
+	if S.fine:
+		return
+	S.fine = true
+	S.vincitore = f
+	S.esito = esito
+	nota(esito, "fine")
+	finito = true
+	cambiato.emit()
+func fine_era() -> void:
+	if S.cfl != "" and S.sen[S.cfl].dove != "morto":
+		fine_partita(S.sen[S.cfl].f, "L'era finisce con %s Console a vita: vincono i %s." % [nome(S.cfl), nome_f(S.sen[S.cfl].f)])
+		return
+	var best := -1
+	var bi := -1
+	for f in S.f.size():
+		var i := influenza_f(f)
+		if i > bi or (i == bi and _max_inf(f) > _max_inf(best)):
+			bi = i
+			best = f
+	fine_partita(best, "L'era finisce: la fazione più influente sono i %s con %d Influenza." % [nome_f(best), bi])
+func _max_inf(f: int) -> int:
+	if f < 0:
+		return -1
+	var m := 0
+	for k in vivi(f):
+		if not S.sen[k].rib and not S.sen[k].prig:
+			m = maxi(m, S.sen[k].inf)
+	return m
+func classifica() -> Array:
+	var L := range(S.f.size())
+	L.sort_custom(func(a, b): return influenza_f(a) > influenza_f(b))
+	return L
+func _manutenzione_ribelle() -> void:
+	var r: String = S.ribelle
+	var s: Dictionary = S.sen[r]
+	var costo := 0
+	for l in S.leg:
+		if l.loc == "r" and not (l.vet and l.fed != "" and S.sen.has(l.fed) and S.sen[l.fed].rib):
+			costo += 2
+	var cassa: int = s.tes + S.f[s.f].tesoro
+	if cassa >= costo:
+		var da: int = mini(s.tes, costo)
+		s.tes -= da
+		S.f[s.f].tesoro -= costo - da
+	else:
+		var tenibili: int = cassa / 2
+		s.tes = 0
+		S.f[s.f].tesoro = 0
+		var n := 0
+		for l in S.leg:
+			if l.loc == "r":
+				n += 1
+				if n > tenibili:
+					l.loc = "roma"
+		nota("%s non può pagare tutte le legioni ribelli: alcune tornano al Senato" % s.n, "ribelle")
+
+# ================================================================ per i controlli
+func controlla_cfl_automatico() -> void:
+	if S.cfl != "" or "riforme" in S.leggi:
+		return
+	var best := ""
+	for k in in_roma():
+		if S.sen[k].inf >= 35 and (best == "" or S.sen[k].inf > S.sen[best].inf):
+			best = k
+	if best != "":
+		S.cfl = best
+		nota("%s raggiunge 35 Influenza ed è nominato Console a vita!" % nome(best), "cfl")

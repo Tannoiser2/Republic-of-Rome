@@ -1,0 +1,645 @@
+class_name IA
+extends RefCounted
+## I senatori artificiali. Ogni fazione ha un carattere (onestà, avidità, prudenza, memoria dei torti)
+## e valuta ogni proposta pesando il proprio tornaconto, i rancori e il pericolo che corre Roma:
+## quando Roma rischia di cadere tutti cooperano di più, quando è al sicuro ognuno pensa a sé.
+## Ispirata alle IA di Diplomacy e dei Principi del Rinascimento: offerte, ricatti, tradimenti di convenienza.
+
+const CARATTERI := [
+	{"nome": "leale", "onesta": .95, "avidita": .35, "prudenza": .6, "memoria": 1.0, "audacia": .3},
+	{"nome": "opportunista", "onesta": .35, "avidita": .8, "prudenza": .4, "memoria": .6, "audacia": .6},
+	{"nome": "vendicativo", "onesta": .7, "avidita": .5, "prudenza": .5, "memoria": 1.8, "audacia": .5},
+	{"nome": "prudente", "onesta": .8, "avidita": .4, "prudenza": .9, "memoria": .8, "audacia": .15},
+	{"nome": "ambizioso", "onesta": .5, "avidita": .6, "prudenza": .35, "memoria": 1.0, "audacia": .85},
+	{"nome": "mercante", "onesta": .65, "avidita": .95, "prudenza": .6, "memoria": .7, "audacia": .3}]
+
+static func carattere(i: int) -> Dictionary:
+	return CARATTERI[(i * 7 + randi() % 3) % CARATTERI.size()].duplicate()
+
+const BATTUTE := {
+	"tradisce": ["Le promesse sussurrate valgono quanto il vento sul Tevere.", "Roma prima di tutto. E noi prima di Roma.", "Accordo? Non ricordo nessun accordo."],
+	"vittoria": ["Il Senato ricorderà questo giorno.", "Che si prepari un trionfo!", "Le legioni hanno fatto il loro dovere."],
+	"sconfitta": ["Varo, rendimi le mie legioni...", "Il nemico ha avuto fortuna, non valore."],
+	"ribelle": ["Il dado è tratto.", "Roma ha bisogno di un uomo solo al comando."],
+	"rancore": ["Non dimenticheremo.", "Ogni torto avrà la sua risposta."]}
+
+static func battuta(m, f: int, tipo: String) -> void:
+	if f < 0 or not m.S.f[f].ia or not BATTUTE.has(tipo):
+		return
+	var L: Array = BATTUTE[tipo]
+	m.nota("%s: «%s»" % [m.nome_f(f), L[m.rng.randi() % L.size()]], "voce")
+
+## memoria dei torti e dei favori: chi (da) ricorda cosa ha fatto a (a)
+static func ricorda(m, chi: int, a: int, delta: float) -> void:
+	if chi < 0 or a < 0 or chi == a:
+		return
+	var k := "%d>%d" % [chi, a]
+	var mem: float = m.S.f[chi].carattere.get("memoria", 1.0)
+	m.S.rancori[k] = clampf(float(m.S.rancori.get(k, 0.0)) + delta * mem, -30.0, 15.0)
+static func rapporto(m, chi: int, a: int) -> float:
+	if chi == a:
+		return 20.0
+	return float(m.S.rancori.get("%d>%d" % [chi, a], 0.0))
+## quanto si fida (1 = si fida, 2 = vuole il doppio)
+static func diffidenza(m, f: int, di: int) -> float:
+	return clampf(1.2 - rapporto(m, f, di) / 15.0, .8, 3.0)
+
+# ================================================================ valutazioni
+static func pericolo(m) -> float:
+	var S: Dictionary = m.S
+	var p := 0.0
+	p += m.n_attive() * 2.5
+	for c in m.attive():
+		p += maxf(0, (m.forza_terra(c) - 8) / 4.0)
+	p += maxf(0, S.disordini - 3) * 1.2
+	if S.tesoro < 80: p += (80 - S.tesoro) / 15.0
+	if m.n_attive() >= 3: p += 6
+	return p
+static func capofila(m) -> int:
+	var best := 0
+	for f in m.S.f.size():
+		if m.influenza_f(f) > m.influenza_f(best):
+			best = f
+	return best
+static func peso_rivale(m, f: int, g: int) -> float:
+	## quanto f teme g: più g è avanti, più conviene ostacolarlo
+	if g < 0 or g == f:
+		return 0.0
+	var dif: float = m.influenza_f(g) - m.influenza_f(f)
+	return clampf(1.0 + dif / 15.0, .4, 2.2) - rapporto(m, f, g) / 20.0
+static func val_sen(m, k: String) -> float:
+	var s: Dictionary = m.S.sen[k]
+	return s.inf + s.ora * 1.5 + s.mil * .5 + s.cav
+
+static func utilita(m, f: int, p: Dictionary) -> float:
+	var S: Dictionary = m.S
+	var car: Dictionary = S.f[f].carattere
+	var bene = 1.0 + pericolo(m) / 6.0 * (0.6 + car.prudenza)       # peso del bene comune
+	var prop: int = int(p.get("prop", -1))
+	var u := 0.0
+	match p.tipo:
+		"consoli":
+			for k in p.cand:
+				var g: int = S.sen[k].f
+				if g == f: u += 9 + S.sen[k].mil * .3
+				else:
+					u -= 2.5 * peso_rivale(m, f, g)
+					# chi si avvicina a 21 Influenza può diventare Console a vita: meglio non aiutarlo
+					u -= minaccia(m, k, 5)
+				u += (S.sen[k].mil - 3) * .5 * bene * .5
+		"censore":
+			var g: int = S.sen[p.cand].f
+			if g == f: u += 7
+			else:
+				u -= 1.5 * peso_rivale(m, f, g) + minaccia(m, p.cand, 5)
+				if _a_rischio(m, f): u -= 5
+		"processo":
+			var acc: String = p.accusato
+			var g: int = S.sen[acc].f
+			var grav := 30.0 if p.grado == "maggiore" else 9.0
+			if g == f: u -= grav + val_sen(m, acc) * .5
+			else:
+				u += grav * .25 * peso_rivale(m, f, g) - rapporto(m, f, g) / 5.0
+				if S.sen.has(p.get("accusatore", "")) and S.sen[p.accusatore].f == f: u += 4
+		"governatore":
+			var k: String = p.cand
+			var g: int = S.sen[k].f
+			var cp: Dictionary = m.C[p.prov]
+			var tab: Array = cp.d if S.prov[p.prov].svil else cp.u
+			var sp: float = tab[0][0] * 3.5 + tab[0][1]
+			if g == f: u += sp * car.avidita - m.voti(k) * .8 - 1
+			elif g >= 0: u += m.voti(k) * .6 * peso_rivale(m, f, g) - maxf(0, sp) * .3
+			else: u += 1
+		"arruola":
+			var serve: float = _forze_mancanti(m)
+			var costo: float = (p.leg + p.flo) * m.costo_unita()
+			u += minf(serve, p.leg + p.flo) * 1.5 * bene - maxf(0, (p.leg + p.flo) - serve) * .8
+			var dopo: float = S.tesoro - costo - riserva(m)
+			if dopo < 0: u += dopo / 8.0
+		"congeda":
+			u += (p.leg + p.flo) * (1.0 if m.attive().is_empty() else -2.0)
+		"guerra", "rinforzo":
+			var k: String = p.cand
+			var g: int = S.sen[k].f
+			var cid: String = p.get("guerra", S.sen[k].cmd)
+			var forza: int = p.leg + mini(m.mil_comandante(k), p.leg)
+			var nem: int = m._forza_ribelle() if cid == "ribelle" else (m.forza_terra(cid) if S.guerre.has(cid) else 8)
+			var margine: float = forza - nem
+			u += (4 + clampf(margine, -6, 6)) * bene
+			if g == f: u += 4 + car.audacia * 3
+			elif g >= 0 and peso_rivale(m, f, g) > 1.4 and m.n_attive() < 2: u -= 3
+			if cid == "ribelle" and S.ribelle != "" and S.sen[S.ribelle].f == f: u = -50
+		"richiama":
+			var g: int = S.sen[p.cand].f
+			u += -3 if g == f else (1.5 * peso_rivale(m, f, g) - bene)
+		"conc":
+			var g: int = S.sen[p.cand].f
+			var r: float = m.C[p.conc].r
+			if g == f: u += 4 + r
+			else: u -= (1 + r * .4) * peso_rivale(m, f, g)
+		"agraria":
+			var L: Dictionary = m.LEGGI_AGRARIE[int(p.liv)]
+			u += S.disordini * .8 * bene * .5 - L.costo * (1 if int(p.liv) == 1 else 3) / 12.0
+			for x in [p.a, p.b]:
+				if S.sen[x].f == f: u += 2
+			if S.disordini >= 5: u += 4
+		"abroga":
+			u += int(p.liv) * 1.5 - S.disordini * .7
+		"cfl":
+			u = 100.0 if S.sen[p.cand].f == f else -100.0
+		"pergamo":
+			u = 4.0
+	u -= -rapporto(m, f, prop) / 6.0 if prop >= 0 and prop != f else 0.0
+	return u
+
+## quanto è pericoloso far guadagnare influenza a un senatore rivale (Console a vita a 21)
+static func minaccia(m, k: String, gain: int) -> float:
+	var i: int = m.S.sen[k].inf + gain
+	return 0.0 if i < 16 else 4.0 + (i - 16) * 2.5
+
+static func _a_rischio(m, f: int) -> bool:
+	for k in m.in_roma(f):
+		var s: Dictionary = m.S.sen[k]
+		if s.corr or s.magg or not s.corrotte.is_empty():
+			return true
+	return false
+static func bisogno(m) -> Dictionary:
+	## legioni e flotte che servirebbero per attaccare con margine le due guerre attive più pericolose
+	var S: Dictionary = m.S
+	var L = m.attive().filter(func(c): return not m.vivi().any(func(k): return S.sen[k].cmd == c))
+	L.sort_custom(func(a, b): return m.forza_terra(a) > m.forza_terra(b))
+	var leg := 0
+	var flo := 0
+	var n := 0
+	for c in L:
+		if n >= 2:
+			break
+		var mare: int = m.forza_mare(c)
+		var serve_f: int = m.appoggio(c) + (maxi(0, mare + 1) if mare > 0 else 0)
+		if serve_f > 18:
+			continue
+		leg += maxi(0, m.forza_terra(c) + 1)
+		flo = maxi(flo, serve_f)
+		n += 1
+	for c in m.guerre(["inattiva", "imminente"]):
+		flo = maxi(flo, mini(m.appoggio(c), 6))
+	return {"leg": leg, "flo": flo}
+static func riserva(m) -> int:
+	var S: Dictionary = m.S
+	var unita: int = m.esistenti_leg() + m.esistenti_flo() + 8
+	return clampi(20 * (m.attive().size() + 1) + 2 * unita - 100 + 45, 15, 999)
+static func _forze_mancanti(m) -> float:
+	var b := bisogno(m)
+	return maxf(0, b.leg - m.forza_leg("roma")) + maxf(0, b.flo - m.n_flo("roma"))
+
+## voto atteso di tutte le fazioni
+static func prevedi(m, p: Dictionary, prop: int) -> Dictionary:
+	var si := 0
+	var no := 0
+	for f in m.S.f.size():
+		var v: int = m.voti_f(f) + int(p.get("extra", {}).get(f, 0))
+		var u: float = 10.0 if f == prop else utilita(m, f, p)
+		if m.S.accordi.any(func(a): return a.a == f and a.firma == p.get("firma", p.get("t", "")) and a.stato == "atteso"):
+			u = maxf(u, 1)
+		if u > .5: si += v
+		elif u < -.5: no += v
+	return {"si": si, "no": no}
+
+# ================================================================ risposte
+static func rispondi(m, f: int, d: Dictionary) -> Variant:
+	var S: Dictionary = m.S
+	var o: Array = d.get("o", [])
+	match d.get("q", ""):
+		"capo":
+			return _max_idx(o, func(x): return val_sen(m, x.v) + m.S.sen[x.v].ora * 2)
+		"carte":
+			for i in o.size():
+				if o[i].v[0] == "sta": return i
+			var best := -1
+			var bv := -99.0
+			for i in o.size():
+				if o[i].v[0] == "conc":
+					var k: String = o[i].v[2]
+					var v: float = -S.sen[k].conc.size() * 3 + (2 if S.sen[k].dove == "roma" else 0) + S.sen[k].ora * .3
+					if v > bv: bv = v; best = i
+			return best if best >= 0 else o.size() - 1
+		"spoglie":
+			var car: Dictionary = S.f[f].carattere
+			var cen: String = m.ufficio("censore")
+			var rischio := 0.4 if cen != "" and S.sen[cen].f != f else 0.0
+			return 0 if m.rng.randf() < car.avidita - rischio + .15 else 1
+		"persuadi":
+			var best := o.size() - 1
+			var bv := 0.0
+			var cassa: int = S.f[f].tesoro
+			for i in o.size() - 1:
+				var t: String = o[i].v
+				var chi: String = o[i].chi
+				var base: int = o[i].base + mini(S.sen[chi].tes, 6)
+				var difesa := 0
+				var g: int = S.sen[t].f
+				if g >= 0: difesa = mini(S.f[g].tesoro, 8)
+				var pr := _prob2d6(mini(base - difesa, 9))
+				var v: float = pr * (val_sen(m, t) + (4 if g >= 0 else 0) * peso_rivale(m, f, g))
+				if v > bv and pr >= .17: bv = v; best = i
+			return best
+		"persuasore":
+			return _max_idx(o, func(x): return m.foro_obj.base_persuasione(x.v, d.bersaglio, f) + S.sen[x.v].tes * .5)
+		"seduzione":
+			return 0
+		"corrompi":
+			var b: int = d.base
+			var mx: int = d.max
+			var vuole: int = clampi(8 - b, 0, mx)
+			if b + mx < 5: return 0
+			return mini(vuole, int(mx * .7))
+		"controcorrompi":
+			var t: String = d.bersaglio
+			var b: int = d.base
+			if b < 3: return 0
+			var mio: bool = S.sen[t].f == f
+			var nemico: float = peso_rivale(m, f, int(d.chi))
+			if not mio and nemico < 1.3 and m.rng.randf() > .25: return 0
+			var vuole: int = b - (2 if mio else 5)
+			if vuole <= 0: return 0
+			return mini(vuole, int(d.max * (.9 if mio else .3)))
+		"cavalieri":
+			var best := o.size() - 1
+			var bt := 4
+			for i in o.size():
+				if o[i].v[0] == "attira" and S.sen[o[i].v[1]].tes > bt:
+					bt = S.sen[o[i].v[1]].tes; best = i
+			if best == o.size() - 1 and o.any(func(x): return x.v[0] == "spremi") and S.f[f].tesoro < 3 and m.rng.randf() < .15:
+				for i in o.size():
+					if o[i].v[0] == "spremi": return i
+			return best
+		"talenti_cav":
+			return mini(d.max, 2 + int(S.f[f].carattere.avidita * 2))
+		"giochi":
+			if S.disordini < 2 or (S.disordini < 4 and m.rng.randf() > .5): return o.size() - 1
+			var best := o.size() - 1
+			var bv := 0.0
+			for i in o.size() - 1:
+				var s: Dictionary = S.sen[o[i].v[0]]
+				var g: Array = m.GIOCHI[o[i].v[1]]
+				var v: float = (g[2] * (2.0 if s.uff == "console_roma" else 1.0) * (S.disordini / 3.0)) - g[1] / 6.0 + (2 if s.pop < 0 else 0)
+				if s.tes - g[1] < 3: v -= 2
+				if v > bv: bv = v; best = i
+			return best
+		"asta":
+			var lim: int = mini(d.max, S.turno + 1 + int(S.f[f].carattere.audacia * 3))
+			return lim if lim > d.offerta else 0
+		"capomuore", "alleanza":
+			return _max_idx(o, func(x): return m.C[x.v[0] if x.v is Array else x.v].get("f", 0) + int(m.C[x.v[0] if x.v is Array else x.v].get("land", 0)))
+		"consoli":
+			return _consoli(m, f, d)
+		"roma_campo":
+			var a: String = d.cand[0]
+			var b: String = d.cand[1]
+			var roma_a: float = S.sen[a].pop - S.sen[a].mil + (6 if S.sen[a].f == f else 0)
+			var roma_b: float = S.sen[b].pop - S.sen[b].mil + (6 if S.sen[b].f == f else 0)
+			return 0 if roma_a >= roma_b else 1
+		"dittatore":
+			var best := 0
+			var bv := -99.0
+			for i in o.size():
+				if o[i].v == "": continue
+				var k: String = o[i].v
+				var v: float = S.sen[k].mil * 2 + (8 if S.sen[k].f == f else -peso_rivale(m, f, S.sen[k].f) * 3 - minaccia(m, k, 7))
+				if v > bv: bv = v; best = i
+			return best if bv > 4 else 0
+		"dittatore_ok":
+			var k: String = d.cand
+			return 0 if S.sen[k].f == f or (pericolo(m) > 10 and minaccia(m, k, 7) < 8) or (peso_rivale(m, f, S.sen[k].f) < 1.2 and minaccia(m, k, 7) == 0) else 1
+		"magister":
+			return _max_idx(o, func(x): return S.sen[x.v].mil + (5 if S.sen[x.v].f == f else 0))
+		"censore", "governatore", "conc_a", "abroga_chi":
+			var best := 0
+			var bv := -999.0
+			for i in o.size():
+				var k: String = o[i].v
+				var p := {"tipo": {"censore": "censore", "governatore": "governatore", "conc_a": "conc", "abroga_chi": "abroga"}[d.q], "cand": k, "prov": d.get("prov", ""), "conc": d.get("conc", ""), "prop": f, "liv": 2, "firma": ""}
+				var mia: float = utilita(m, f, p) if p.tipo != "abroga" else -S.sen[k].pop
+				# armamenti e cantieri pagano quando si arruola: meglio a chi partirà con un grande esercito
+				if p.tipo == "conc" and m.C[p.conc].get("x", "") in ["armamenti", "cantieri"] and S.sen[k].uff in ["console_campo", "dittatore"]:
+					mia += 3
+				var pv: Dictionary = prevedi(m, p, f) if p.tipo != "abroga" else {"si": 1, "no": 0}
+				var v: float = mia + (6 if pv.si > pv.no else 0)
+				if v > bv: bv = v; best = i
+			return best
+		"processo":
+			var best := 0
+			var bv := 3.0
+			for i in range(1, o.size()):
+				var v: Array = o[i].v
+				var k: String = v[1]
+				var g: int = S.sen[k].f
+				if g == f: continue
+				var p := {"tipo": "processo", "accusato": k, "grado": v[0], "extra": {g: S.sen[k].inf}, "prop": f, "firma": ""}
+				var pv: Dictionary = prevedi(m, p, f)
+				var val: float = (20.0 if v[0] == "maggiore" else 7.0) * peso_rivale(m, f, g) - rapporto(m, f, g) / 4.0
+				if pv.si <= pv.no: val -= 12
+				if val > bv: bv = val; best = i
+			return best
+		"accusatore":
+			return _max_idx(o, func(x): return (10 if S.sen[x.v].f == f else -rapporto(m, S.sen[x.v].f, S.sen[d.accusato].f)) + S.sen[x.v].ora)
+		"accusa_ok":
+			var g: int = S.sen[d.accusato].f
+			return 0 if g != f and rapporto(m, f, g) < 3 else 1
+		"appello":
+			var p: Dictionary = d.proposta
+			return 0 if S.sen[p.accusato].pop >= 1 or p.grado == "maggiore" else 1
+		"voto":
+			return _voto(m, f, d)
+		"compra":
+			return mini(d.max, int(S.f[f].get("_compra", 0)))
+		"affari", "tribuno_proposta":
+			return _affari(m, f, d)
+		"invia_leg", "rinforzo_leg":
+			return _quante_leg(m, f, d)
+		"invia_flo", "rinforzo_flo":
+			return _quante_flo(m, f, d)
+		"arruola_leg":
+			var b := bisogno(m)
+			if m.attive().is_empty(): b.leg = 6
+			var budget: int = maxi(0, (S.tesoro - riserva(m)) / m.costo_unita())
+			var x: int = clampi(b.leg - m.forza_leg("roma"), 0, mini(d.max, budget))
+			S.aula.ia_leg = x
+			return x
+		"arruola_flo":
+			var b := bisogno(m)
+			var budget: int = maxi(0, (S.tesoro - riserva(m)) / m.costo_unita() - int(S.aula.get("ia_leg", 0)))
+			return clampi(b.flo - m.n_flo("roma"), 0, mini(d.max, budget))
+		"congeda_leg", "congeda_flo":
+			return 0
+		"promotori":
+			var L := []
+			for i in o.size():
+				L.append(i)
+			L.sort_custom(func(a, b): return (10 if S.sen[o[a].v].f == f else 0) + S.sen[o[a].v].pop > (10 if S.sen[o[b].v].f == f else 0) + S.sen[o[b].v].pop)
+			# promotore e co-promotore di fazioni diverse, se possibile (così niente assassinii)
+			var a: int = L[0]
+			for j in range(1, L.size()):
+				if S.sen[o[L[j]].v].f != S.sen[o[a].v].f:
+					return [a, L[j]]
+			return [L[0], L[1]]
+		"promotore_ok":
+			return 0
+		"consenso":
+			return 0 if pericolo(m) > 6 or m.rng.randf() < .6 else 1
+		"assassinio":
+			var car: Dictionary = S.f[f].carattere
+			var tot := 0
+			for g in S.f.size():
+				tot += m.voti_f(g)
+			var best := 0
+			var bv := 0.0
+			for i in range(1, o.size()):
+				var k: String = o[i].v[0]
+				var g: int = S.sen[k].f
+				var v := 0.0
+				# minaccia di vittoria: un senatore vicino al Consolato a vita in una fazione quasi maggioritaria
+				if S.sen[k].inf >= 19 and (m.voti_f(g) + S.sen[k].inf) * 2 >= (tot + S.sen[k].inf) * .85:
+					v = 40.0 + S.sen[k].inf
+				elif rapporto(m, f, g) < -14 and m.rng.randf() < car.audacia * .25:
+					v = val_sen(m, k)
+				if v > bv: bv = v; best = i
+			return best
+		"assassino":
+			return _max_idx(o, func(x): return -val_sen(m, x.v) + (- 99 if m.capo_f(f) == x.v else 0))
+		"scarta":
+			return _max_idx(o, func(x): return {"intr": 2, "legge": 1, "conc": 0, "sta": -3}.get(m.C[x.v].t, 0) + (3 if m.C[x.v].get("k", "") in ["traffico", "ricatto"] else 0))
+		"riscatto":
+			return 0
+		"ribellione":
+			var k: String = d.sen
+			var tot: int = m.esistenti_leg()
+			var mie: int = m.n_leg("g:" + k)
+			var vet = m.leg_a("g:" + k).filter(func(l): return l.vet and l.fed == k).size()
+			var attese: float = vet + (mie - vet) / 3.0
+			return 0 if attese >= tot * .6 and S.f[f].carattere.audacia > .5 and S.turno >= 3 else 1
+		"offerta":
+			var p: Dictionary = d.proposta
+			var u: float = utilita(m, f, p)
+			return 0 if d.talenti >= -u * diffidenza(m, f, int(d.da)) else 1
+	if d.k == "numero":
+		return d.get("min", 0)
+	if d.k == "multi":
+		return range(int(d.get("min", 0)))
+	return 0
+
+static func _max_idx(o: Array, f: Callable) -> int:
+	var best := 0
+	var bv := -INF
+	for i in o.size():
+		var v: float = f.call(o[i])
+		if v > bv:
+			bv = v
+			best = i
+	return best
+static func _prob2d6(n: int) -> float:
+	var c := [0, 0, 1, 3, 6, 10, 15, 21, 26, 30, 33, 35, 36]
+	if n < 2: return 0.0
+	if n >= 9: return 30.0 / 36.0
+	return c[n] / 36.0
+
+static func _consoli(m, f: int, d: Dictionary) -> Array:
+	var S: Dictionary = m.S
+	var o: Array = d.o
+	var idx := {}
+	for i in o.size():
+		idx[o[i].v] = i
+	var best: Array = []
+	var bv := -INF
+	for c in d.get("coppie", []):
+		var p := {"tipo": "consoli", "cand": c, "prop": f, "firma": m.senato_obj._firma_coppia(c)}
+		var mia: float = utilita(m, f, p)
+		var pv: Dictionary = prevedi(m, p, f)
+		var v: float = mia + (15 if pv.si > pv.no else (pv.si - pv.no) * .5)
+		if v > bv:
+			bv = v
+			best = c
+	if best.is_empty() or not idx.has(best[0]) or not idx.has(best[1]):
+		return [0, 1]
+	return [idx[best[0]], idx[best[1]]]
+
+static func _voto(m, f: int, d: Dictionary) -> int:
+	var S: Dictionary = m.S
+	var p: Dictionary = d.proposta
+	var o: Array = d.o
+	var u: float = 10.0 if int(p.get("prop", -1)) == f else utilita(m, f, p)
+	var acc = S.accordi.filter(func(a): return a.a == f and a.firma == p.get("firma", p.get("t", "")) and a.stato == "atteso")
+	if not acc.is_empty():
+		var a: Dictionary = acc[0]
+		var car: Dictionary = S.f[f].carattere
+		# tradire conviene solo se l'accordo è privato, il prezzo è basso e il carattere lo permette
+		if a.pub or u + a.t * 1.2 > -4 or m.rng.randf() < car.onesta:
+			u = maxf(u, 1.0)
+		else:
+			u = minf(u, -1.0)
+	var vals := o.map(func(x): return x.v)
+	if u < -10 and vals.has("veto"):
+		var mine: int = m.voti_f(f)
+		if d.si > d.no + mine or p.tipo in ["processo", "cfl"]:
+			return vals.find("veto")
+	# comprare voti quando conta molto e il margine è stretto
+	S.f[f]._compra = 0
+	if absf(u) > 15 and (vals.has("si+")):
+		var margine: int = d.si - d.no
+		var serve: int = (-margine + 1 - m.voti_f(f)) if u > 0 else (margine + 1 - m.voti_f(f))
+		if serve > 0 and serve <= 12:
+			S.f[f]._compra = serve
+			return vals.find("si+" if u > 0 else "no+")
+	if u > .5 or (p.tipo == "agraria" and u >= 0):
+		return vals.find("si")
+	if u < -.5 or not vals.has("ast"):
+		return vals.find("no")
+	return vals.find("ast")
+
+# ---------------------------------------------------------------- piano militare e altri affari
+static func _affari(m, f: int, d: Dictionary) -> int:
+	var S: Dictionary = m.S
+	var o: Array = d.o
+	var trova := func(pred: Callable) -> int:
+		for i in o.size():
+			if pred.call(o[i].v):
+				return i
+		return -1
+	var tribuno: bool = d.q == "tribuno_proposta"
+	# 1. guerre attive senza comandante: prima il console sul campo / dittatore
+	var urgenti = m.attive().filter(func(c): return not m.vivi().any(func(k): return S.sen[k].cmd == c))
+	urgenti.sort_custom(func(a, b): return m.forza_terra(a) > m.forza_terra(b))
+	if S.ribelle != "":
+		var i: int = trova.call(func(v): return v[0] == "guerra" and v[2] == "ribelle" and m.S.sen[v[1]].uff != "console_roma")
+		if i >= 0 and S.sen[S.ribelle].f != f: return i
+	for c in urgenti:
+		var i: int = trova.call(func(v): return v[0] == "guerra" and v[2] == c and m.S.sen[v[1]].uff != "console_roma")
+		if i >= 0 and _vincibile(m, o[i].v[1], c, true): return i
+	# 2. servono più forze? arruola
+	if int(S.aula.get("ia_arruolato", 0)) < 2 and _forze_mancanti(m) >= 1 and S.tesoro - riserva(m) >= m.costo_unita():
+		var i: int = trova.call(func(v): return v[0] == "arruola")
+		if i >= 0:
+			S.aula.ia_arruolato = int(S.aula.get("ia_arruolato", 0)) + 1
+			return i
+	for c in urgenti:
+		var i: int = trova.call(func(v): return v[0] == "guerra" and v[2] == c and m.S.sen[v[1]].uff != "console_roma")
+		if i >= 0 and _vincibile(m, o[i].v[1], c, false): return i
+	# 3. rinforzi a proconsoli in difficoltà
+	for k in m.vivi():
+		if S.sen[k].dove == "campo" and S.guerre.has(S.sen[k].cmd) and not S.aula.get("ia_rinf", []).has(k):
+			if m.forza_attacco(k, false) < m.forza_terra(S.sen[k].cmd) + 1 and m.n_leg("roma") > 0:
+				var i: int = trova.call(func(v): return v[0] == "rinforza" and v[1] == k)
+				if i >= 0:
+					S.aula.ia_rinf = S.aula.get("ia_rinf", []) + [k]
+					return i
+	# 4. concessioni nel Foro
+	var ic: int = trova.call(func(v): return v[0] == "conc")
+	if ic >= 0: return ic
+	# 5. legge agraria se il popolo è inquieto
+	if S.disordini >= 3 and S.tesoro > riserva(m) + 10:
+		for t in ([3, 2, 1] if S.disordini >= 6 and S.tesoro > 120 else [2, 1, 3]):
+			var ia: int = trova.call(func(v): return v[0] == "agraria" and v[1] == t)
+			if ia >= 0: return ia
+	# 6. console a vita per sé
+	var icfl: int = trova.call(func(v): return v[0] == "cfl" and m.S.sen[v[1]].f == f)
+	if icfl >= 0:
+		var pv: Dictionary = prevedi(m, {"tipo": "cfl", "cand": o[icfl].v[1], "prop": f, "extra": {f: S.sen[o[icfl].v[1]].inf}}, f)
+		if pv.si > pv.no: return icfl
+	if trova.call(func(v): return v[0] == "pergamo") >= 0:
+		return trova.call(func(v): return v[0] == "pergamo")
+	# 7. l'ultima guerra con il console di Roma (chiude il Senato)
+	for c in urgenti:
+		var i: int = trova.call(func(v): return v[0] == "guerra" and v[2] == c)
+		if i >= 0 and _vincibile(m, o[i].v[1], c, false): return i
+	return o.size() - 1 if not tribuno else 0
+
+static func _vincibile(m, k: String, c: String, abbondante: bool) -> bool:
+	if c == "ribelle":
+		return true
+	var leg: int = m.forza_leg("roma")
+	var flo: int = m.n_flo("roma")
+	if flo < m.appoggio(c):
+		return false
+	var mare: int = m.forza_mare(c)
+	if mare > 0 and flo - 0 + mini(m.mil_comandante(k), flo) < mare + (2 if abbondante else 0):
+		return false
+	var forza: int = leg + mini(m.mil_comandante(k), leg)
+	return forza - m.forza_terra(c) >= (4 if abbondante else 2)
+
+static func _quante_leg(m, f: int, d: Dictionary) -> int:
+	var S: Dictionary = m.S
+	var c: String = d.get("guerra", "")
+	var k: String = d.sen
+	if c == "" and S.sen[k].cmd != "":
+		c = S.sen[k].cmd
+	var nem: int = m._forza_ribelle() if c == "ribelle" else (m.forza_terra(c) if S.guerre.has(c) else 6)
+	var mil: int = m.mil_comandante(k)
+	# obiettivo: forza modificata +5 sul nemico (la vittoria arriva con 14+ sui 3d6)
+	var vuole: int = 0
+	for n in range(0, d.max + 1):
+		vuole = n
+		if n + mini(mil, n) - nem >= 5:
+			break
+	if S.guerre.has(c) and m.forza_mare(c) > 0 and m.forza_terra(c) > 0:
+		vuole = mini(d.max, vuole)
+	return clampi(vuole, d.get("min", 0), d.max)
+
+static func _quante_flo(m, f: int, d: Dictionary) -> int:
+	var S: Dictionary = m.S
+	var c: String = d.get("guerra", "")
+	var k: String = d.sen
+	if c == "" or not S.guerre.has(c):
+		return d.get("min", 0)
+	var mare: int = m.forza_mare(c)
+	var vuole: int = m.appoggio(c)
+	if mare > 0:
+		for n in range(0, d.max + 1):
+			vuole = n
+			if n + mini(m.mil_comandante(k), n) - mare >= 4:
+				break
+		vuole = maxi(vuole, m.appoggio(c))
+	return clampi(vuole, d.get("min", 0), d.max)
+
+# ---------------------------------------------------------------- denaro
+static func redistribuisci(m, f: int) -> void:
+	var S: Dictionary = m.S
+	var car: Dictionary = S.f[f].carattere
+	var L = m.vivi(f).filter(func(k): return not S.sen[k].rib and not S.sen[k].prig)
+	if L.is_empty():
+		return
+	var tot: int = S.f[f].tesoro
+	for k in L:
+		tot += S.sen[k].tes
+	# metà circa in cassa (difende dalle persuasioni), il resto ai senatori a Roma che spendono
+	var cassa: int = int(tot * (.35 + car.prudenza * .3))
+	var resto: int = tot - cassa
+	var nuovo := {}
+	for k in L:
+		nuovo[k] = 0
+	var ord = L.duplicate()
+	ord.sort_custom(func(a, b): return val_sen(m, a) > val_sen(m, b))
+	var i := 0
+	while resto > 0:
+		nuovo[ord[i % ord.size()]] += 1
+		resto -= 1
+		i += 1
+		if i > 2000: break
+	var dona := {}
+	# un dono allo Stato quando il tesoro è in pericolo, o per scalare l'influenza
+	var proiez: int = S.tesoro + S.prev_rendite.entrate - S.prev_rendite.uscite
+	for k in ord:
+		var t: int = nuovo[k]
+		if proiez < 30 and cassa >= 10:
+			var x: int = 25 if cassa >= 25 else 10
+			nuovo[k] += x
+			cassa -= x
+			dona[k] = x
+			proiez += x
+			break
+		if S.sen[k].inf >= 28 and cassa + t >= 50 and car.audacia > .4:
+			var x: int = 50 - t
+			nuovo[k] += x
+			cassa -= x
+			dona[k] = 50
+			break
+	m.applica_tesoro(f, {"tes": nuovo, "cassa": cassa, "dona": dona})

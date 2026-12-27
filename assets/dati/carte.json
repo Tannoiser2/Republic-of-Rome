@@ -1,0 +1,1883 @@
+{
+"carte": {
+"er00": {
+"t": "guerra",
+"n": "1ª Guerra Gallica",
+"serie": "gallica",
+"num": 1,
+"tot": 3,
+"land": 10,
+"fs": 0,
+"nav": 0,
+"D": [
+13
+],
+"S": [
+15
+],
+"bottino": 20,
+"att": true,
+"sic": false,
+"crea": [
+"p06"
+],
+"riv": null,
+"era": "er",
+"cond": null,
+"x": ""
+},
+"er01": {
+"t": "guerra",
+"n": "1ª Guerra Illirica",
+"serie": "illirica",
+"num": 1,
+"tot": 2,
+"land": 5,
+"fs": 3,
+"nav": 0,
+"D": [
+5
+],
+"S": [
+17
+],
+"bottino": 10,
+"att": false,
+"sic": true,
+"crea": [
+"p11"
+],
+"riv": null,
+"era": "er",
+"cond": null,
+"x": "entrambe"
+},
+"er02": {
+"t": "guerra",
+"n": "1ª Guerra Macedonica",
+"serie": "macedonica",
+"num": 1,
+"tot": 4,
+"land": 12,
+"fs": 10,
+"nav": 0,
+"D": [
+12
+],
+"S": [
+11,
+18
+],
+"bottino": 25,
+"att": true,
+"sic": false,
+"crea": [],
+"riv": "p12",
+"era": "er",
+"cond": null,
+"x": ""
+},
+"er03": {
+"t": "guerra",
+"n": "1ª Guerra Punica",
+"serie": "punica",
+"num": 1,
+"tot": 3,
+"land": 10,
+"fs": 5,
+"nav": 10,
+"D": [
+13
+],
+"S": [
+11,
+14
+],
+"bottino": 35,
+"att": false,
+"sic": false,
+"crea": [
+"p14",
+"p13"
+],
+"riv": null,
+"era": "er",
+"cond": null,
+"x": ""
+},
+"er04": {
+"t": "guerra",
+"n": "2ª Guerra Illirica",
+"serie": "illirica",
+"num": 2,
+"tot": 2,
+"land": 4,
+"fs": 2,
+"nav": 0,
+"D": [
+5
+],
+"S": [
+17
+],
+"bottino": 10,
+"att": true,
+"sic": false,
+"crea": [
+"p11"
+],
+"riv": null,
+"era": "er",
+"cond": null,
+"x": "entrambe"
+},
+"er05": {
+"t": "guerra",
+"n": "2ª Guerra Macedonica",
+"serie": "macedonica",
+"num": 2,
+"tot": 4,
+"land": 10,
+"fs": 5,
+"nav": 0,
+"D": [
+13
+],
+"S": [
+14
+],
+"bottino": 45,
+"att": false,
+"sic": false,
+"crea": [],
+"riv": "p12",
+"era": "er",
+"cond": null,
+"x": ""
+},
+"er06": {
+"t": "guerra",
+"n": "2ª Guerra Punica",
+"serie": "punica",
+"num": 2,
+"tot": 3,
+"land": 15,
+"fs": 5,
+"nav": 0,
+"D": [
+10
+],
+"S": [
+11,
+15
+],
+"bottino": 25,
+"att": true,
+"sic": false,
+"crea": [
+"p09",
+"p10"
+],
+"riv": null,
+"era": "er",
+"cond": null,
+"x": "appaltatori"
+},
+"er07": {
+"t": "fam",
+"n": "Acilius",
+"id": 12,
+"mil": 2,
+"ora": 2,
+"lea": 7,
+"inf": 3,
+"pop": 0,
+"era": "er"
+},
+"er08": {
+"t": "conc",
+"n": "Grano egiziano",
+"r": 5,
+"distr": "alessandrina",
+"era": "er",
+"x": "grano"
+},
+"er09": {
+"t": "fam",
+"n": "Aelius",
+"id": 14,
+"mil": 3,
+"ora": 4,
+"lea": 7,
+"inf": 2,
+"pop": 0,
+"era": "er"
+},
+"er10": {
+"t": "sta",
+"n": "L. Emilio Paolo Macedonico",
+"id": "19A",
+"mil": 5,
+"ora": 4,
+"lea": 8,
+"inf": 4,
+"pop": 0,
+"nem": [],
+"ami": [],
+"dote": "macedonica",
+"era": "er"
+},
+"er11": {
+"t": "fam",
+"n": "Aemilius",
+"id": 19,
+"mil": 4,
+"ora": 2,
+"lea": 8,
+"inf": 1,
+"pop": 0,
+"era": "er"
+},
+"er12": {
+"t": "capo",
+"n": "Antioco III",
+"serie": "siriana",
+"f": 5,
+"D": [
+14
+],
+"S": [
+17
+],
+"era": "er",
+"x": ""
+},
+"er13": {
+"t": "conc",
+"n": "Armamenti",
+"r": 0,
+"distr": null,
+"era": "er",
+"x": "armamenti"
+},
+"er14": {
+"t": "intr",
+"n": "Assassino",
+"k": "assassino",
+"era": "er"
+},
+"er15": {
+"t": "fam",
+"n": "Aurelius",
+"id": 9,
+"mil": 2,
+"ora": 3,
+"lea": 7,
+"inf": 3,
+"pop": 0,
+"era": "er"
+},
+"er16": {
+"t": "intr",
+"n": "Ricatto",
+"k": "ricatto",
+"era": "er"
+},
+"er17": {
+"t": "fam",
+"n": "Calpurnius",
+"id": 16,
+"mil": 1,
+"ora": 2,
+"lea": 9,
+"inf": 2,
+"pop": 0,
+"era": "er"
+},
+"er18": {
+"t": "sta",
+"n": "M. Porcio Catone il Vecchio",
+"id": "22A",
+"mil": 1,
+"ora": 6,
+"lea": 10,
+"inf": 1,
+"pop": 0,
+"nem": [
+"1A",
+"1B",
+"18A"
+],
+"ami": [],
+"dote": "catone",
+"era": "er"
+},
+"er19": {
+"t": "fam",
+"n": "Claudius",
+"id": 5,
+"mil": 2,
+"ora": 3,
+"lea": 7,
+"inf": 4,
+"pop": 0,
+"era": "er"
+},
+"er20": {
+"t": "sta",
+"n": "P. Cornelio Scipione Africano",
+"id": "1A",
+"mil": 5,
+"ora": 5,
+"lea": 7,
+"inf": 6,
+"pop": 0,
+"nem": [
+"22A"
+],
+"ami": [],
+"dote": "punica",
+"era": "er"
+},
+"er21": {
+"t": "fam",
+"n": "Cornelius",
+"id": 1,
+"mil": 4,
+"ora": 3,
+"lea": 9,
+"inf": 5,
+"pop": 0,
+"era": "er"
+},
+"er22": {
+"t": "sta",
+"n": "Q. Fabio Massimo il Temporeggiatore",
+"id": "2A",
+"mil": 5,
+"ora": 2,
+"lea": 7,
+"inf": 3,
+"pop": 0,
+"nem": [],
+"ami": [],
+"dote": "fabio",
+"era": "er"
+},
+"er23": {
+"t": "fam",
+"n": "Fabius",
+"id": 2,
+"mil": 4,
+"ora": 2,
+"lea": 9,
+"inf": 5,
+"pop": 0,
+"era": "er"
+},
+"er24": {
+"t": "fam",
+"n": "Flaminius",
+"id": 13,
+"mil": 4,
+"ora": 2,
+"lea": 6,
+"inf": 3,
+"pop": 0,
+"era": "er"
+},
+"er25": {
+"t": "fam",
+"n": "Fulvius",
+"id": 7,
+"mil": 2,
+"ora": 2,
+"lea": 8,
+"inf": 4,
+"pop": 0,
+"era": "er"
+},
+"er26": {
+"t": "fam",
+"n": "Furius",
+"id": 8,
+"mil": 3,
+"ora": 3,
+"lea": 8,
+"inf": 3,
+"pop": 0,
+"era": "er"
+},
+"er27": {
+"t": "capo",
+"n": "Amilcare",
+"serie": "punica",
+"f": 3,
+"D": [
+8
+],
+"S": [
+12
+],
+"era": "er",
+"x": ""
+},
+"er28": {
+"t": "capo",
+"n": "Annibale",
+"serie": "punica",
+"f": 7,
+"D": [
+9
+],
+"S": [
+16
+],
+"era": "er",
+"x": "appaltatori"
+},
+"er29": {
+"t": "conc",
+"n": "Diritti portuali",
+"r": 3,
+"distr": "disastro",
+"era": "er",
+"x": ""
+},
+"er30": {
+"t": "intr",
+"n": "Traffico di influenze",
+"k": "traffico",
+"era": "er"
+},
+"er31": {
+"t": "fam",
+"n": "Julius",
+"id": 4,
+"mil": 4,
+"ora": 3,
+"lea": 9,
+"inf": 4,
+"pop": 0,
+"era": "er"
+},
+"er32": {
+"t": "fam",
+"n": "Junius",
+"id": 10,
+"mil": 1,
+"ora": 2,
+"lea": 8,
+"inf": 3,
+"pop": 0,
+"era": "er"
+},
+"er33": {
+"t": "conc",
+"n": "Commissario agrario",
+"r": 3,
+"distr": null,
+"era": "er",
+"x": "agrario"
+},
+"er34": {
+"t": "fam",
+"n": "Manlius",
+"id": 6,
+"mil": 3,
+"ora": 2,
+"lea": 7,
+"inf": 4,
+"pop": 0,
+"era": "er"
+},
+"er35": {
+"t": "conc",
+"n": "Miniere",
+"r": 3,
+"distr": "disastro",
+"era": "er",
+"x": ""
+},
+"er36": {
+"t": "fam",
+"n": "Papirius",
+"id": 11,
+"mil": 1,
+"ora": 2,
+"lea": 6,
+"inf": 3,
+"pop": 0,
+"era": "er"
+},
+"er37": {
+"t": "capo",
+"n": "Filippo V",
+"serie": "macedonica",
+"f": 6,
+"D": [
+15
+],
+"S": [
+14
+],
+"era": "er",
+"x": ""
+},
+"er38": {
+"t": "fam",
+"n": "Plautius",
+"id": 17,
+"mil": 2,
+"ora": 1,
+"lea": 6,
+"inf": 2,
+"pop": 0,
+"era": "er"
+},
+"er39": {
+"t": "sta",
+"n": "T. Quinzio Flaminino",
+"id": "18A",
+"mil": 5,
+"ora": 4,
+"lea": 7,
+"inf": 4,
+"pop": 0,
+"nem": [
+"22A"
+],
+"ami": [],
+"dote": "macedonica",
+"era": "er"
+},
+"er40": {
+"t": "fam",
+"n": "Quinctius",
+"id": 18,
+"mil": 3,
+"ora": 2,
+"lea": 6,
+"inf": 1,
+"pop": 0,
+"era": "er"
+},
+"er41": {
+"t": "intr",
+"n": "Guardia del corpo segreta",
+"k": "guardia",
+"era": "er"
+},
+"er42": {
+"t": "intr",
+"n": "Seduzione",
+"k": "seduzione",
+"era": "er"
+},
+"er43": {
+"t": "conc",
+"n": "Cantieri navali",
+"r": 0,
+"distr": null,
+"era": "er",
+"x": "cantieri"
+},
+"er44": {
+"t": "conc",
+"n": "Grano siciliano",
+"r": 4,
+"distr": "schiavi",
+"era": "er",
+"x": "grano"
+},
+"er45": {
+"t": "fam",
+"n": "Sulpicius",
+"id": 15,
+"mil": 3,
+"ora": 2,
+"lea": 8,
+"inf": 2,
+"pop": 0,
+"era": "er"
+},
+"er46": {
+"t": "guerra",
+"n": "Guerra Siriana",
+"serie": "siriana",
+"num": 1,
+"tot": 1,
+"land": 6,
+"fs": 2,
+"nav": 0,
+"D": [
+16
+],
+"S": [
+15
+],
+"bottino": 45,
+"att": true,
+"sic": false,
+"crea": [],
+"riv": "p15",
+"era": "er",
+"cond": null,
+"x": ""
+},
+"er47": {
+"t": "conc",
+"n": "Appaltatore delle tasse 1",
+"r": 2,
+"distr": "appaltatori",
+"era": "er",
+"x": "1"
+},
+"er48": {
+"t": "conc",
+"n": "Appaltatore delle tasse 2",
+"r": 2,
+"distr": "appaltatori",
+"era": "er",
+"x": "2"
+},
+"er49": {
+"t": "conc",
+"n": "Appaltatore delle tasse 3",
+"r": 2,
+"distr": "appaltatori",
+"era": "er",
+"x": "3"
+},
+"er50": {
+"t": "conc",
+"n": "Appaltatore delle tasse 4",
+"r": 2,
+"distr": "appaltatori",
+"era": "er",
+"x": "4"
+},
+"er51": {
+"t": "conc",
+"n": "Appaltatore delle tasse 5",
+"r": 2,
+"distr": "appaltatori",
+"era": "er",
+"x": "5"
+},
+"er52": {
+"t": "conc",
+"n": "Appaltatore delle tasse 6",
+"r": 2,
+"distr": "appaltatori",
+"era": "er",
+"x": "6"
+},
+"er53": {
+"t": "fam",
+"n": "Terentius",
+"id": 20,
+"mil": 2,
+"ora": 1,
+"lea": 6,
+"inf": 1,
+"pop": 0,
+"era": "er"
+},
+"er54": {
+"t": "intr",
+"n": "Tribuno",
+"k": "tribuno",
+"era": "er"
+},
+"er55": {
+"t": "intr",
+"n": "Tribuno",
+"k": "tribuno",
+"era": "er"
+},
+"er56": {
+"t": "intr",
+"n": "Tribuno",
+"k": "tribuno",
+"era": "er"
+},
+"er57": {
+"t": "intr",
+"n": "Tribuno",
+"k": "tribuno",
+"era": "er"
+},
+"er58": {
+"t": "intr",
+"n": "Tribuno",
+"k": "tribuno",
+"era": "er"
+},
+"er59": {
+"t": "intr",
+"n": "Tribuno",
+"k": "tribuno",
+"era": "er"
+},
+"er60": {
+"t": "intr",
+"n": "Tribuno",
+"k": "tribuno",
+"era": "er"
+},
+"er61": {
+"t": "intr",
+"n": "Tribuno",
+"k": "tribuno",
+"era": "er"
+},
+"er62": {
+"t": "intr",
+"n": "Tribuno",
+"k": "tribuno",
+"era": "er"
+},
+"er63": {
+"t": "fam",
+"n": "Valerius",
+"id": 3,
+"mil": 1,
+"ora": 2,
+"lea": 10,
+"inf": 5,
+"pop": 0,
+"era": "er"
+},
+"mr00": {
+"t": "guerra",
+"n": "1ª Pirateria Cilicia",
+"serie": "cilicia",
+"num": 1,
+"tot": 2,
+"land": 3,
+"fs": 2,
+"nav": 8,
+"D": [
+18
+],
+"S": [
+15
+],
+"bottino": 10,
+"att": false,
+"sic": true,
+"crea": [
+"p04"
+],
+"riv": null,
+"era": "mr",
+"cond": null,
+"x": ""
+},
+"mr01": {
+"t": "guerra",
+"n": "1ª Rivolta degli Schiavi Siciliani",
+"serie": "schiavi",
+"num": 1,
+"tot": 3,
+"land": 4,
+"fs": 0,
+"nav": 0,
+"D": [
+17
+],
+"S": [
+15
+],
+"bottino": 0,
+"att": true,
+"sic": true,
+"crea": [],
+"riv": null,
+"era": "mr",
+"cond": "p14",
+"x": "granosic"
+},
+"mr02": {
+"t": "guerra",
+"n": "3ª Guerra Macedonica",
+"serie": "macedonica",
+"num": 3,
+"tot": 4,
+"land": 8,
+"fs": 5,
+"nav": 0,
+"D": [
+8
+],
+"S": [
+14
+],
+"bottino": 35,
+"att": true,
+"sic": false,
+"crea": [],
+"riv": "p12",
+"era": "mr",
+"cond": null,
+"x": ""
+},
+"mr03": {
+"t": "guerra",
+"n": "3ª Guerra Punica",
+"serie": "punica",
+"num": 3,
+"tot": 3,
+"land": 7,
+"fs": 1,
+"nav": 0,
+"D": [
+7
+],
+"S": [
+15
+],
+"bottino": 20,
+"att": true,
+"sic": false,
+"crea": [
+"p01"
+],
+"riv": null,
+"era": "mr",
+"cond": null,
+"x": ""
+},
+"mr04": {
+"t": "guerra",
+"n": "4ª Guerra Macedonica",
+"serie": "macedonica",
+"num": 4,
+"tot": 4,
+"land": 5,
+"fs": 1,
+"nav": 0,
+"D": [
+5
+],
+"S": [
+17
+],
+"bottino": 30,
+"att": true,
+"sic": false,
+"crea": [
+"p12"
+],
+"riv": null,
+"era": "mr",
+"cond": null,
+"x": ""
+},
+"mr05": {
+"t": "legge",
+"n": "Legge Acilia",
+"k": "acilia",
+"era": "mr"
+},
+"mr06": {
+"t": "intr",
+"n": "Assassino",
+"k": "assassino",
+"era": "mr"
+},
+"mr07": {
+"t": "intr",
+"n": "Assassino",
+"k": "assassino",
+"era": "mr"
+},
+"mr08": {
+"t": "sta",
+"n": "C. Mario",
+"id": "27A",
+"mil": 5,
+"ora": 3,
+"lea": 6,
+"inf": 5,
+"pop": 0,
+"nem": [
+"1C"
+],
+"ami": [],
+"dote": "mario",
+"era": "mr"
+},
+"mr09": {
+"t": "sta",
+"n": "C. Sempronio Gracco",
+"id": "25B",
+"mil": 1,
+"ora": 5,
+"lea": 6,
+"inf": 4,
+"pop": 3,
+"nem": [],
+"ami": [
+"25A"
+],
+"dote": "gracco",
+"era": "mr"
+},
+"mr10": {
+"t": "legge",
+"n": "Legge Calpurnia",
+"k": "calpurnia",
+"era": "mr"
+},
+"mr11": {
+"t": "fam",
+"n": "Cassius",
+"id": 24,
+"mil": 3,
+"ora": 3,
+"lea": 9,
+"inf": 3,
+"pop": 0,
+"era": "mr"
+},
+"mr12": {
+"t": "sta",
+"n": "P. Cornelio Scipione Emiliano",
+"id": "1B",
+"mil": 4,
+"ora": 3,
+"lea": 7,
+"inf": 5,
+"pop": 0,
+"nem": [],
+"ami": [],
+"dote": "emiliano",
+"era": "mr"
+},
+"mr13": {
+"t": "sta",
+"n": "L. Cornelio Silla",
+"id": "1C",
+"mil": 4,
+"ora": 4,
+"lea": 5,
+"inf": 5,
+"pop": 0,
+"nem": [
+"27A"
+],
+"ami": [],
+"dote": "silla",
+"era": "mr"
+},
+"mr14": {
+"t": "sta",
+"n": "M. Fulvio Flacco",
+"id": "7A",
+"mil": 2,
+"ora": 5,
+"lea": 6,
+"inf": 5,
+"pop": 0,
+"nem": [
+"23A"
+],
+"ami": [],
+"dote": "flacco",
+"era": "mr"
+},
+"mr15": {
+"t": "guerra",
+"n": "Migrazioni Germaniche",
+"serie": "germanica",
+"num": 1,
+"tot": 1,
+"land": 15,
+"fs": 0,
+"nav": 0,
+"D": [
+10
+],
+"S": [
+11
+],
+"bottino": 15,
+"att": true,
+"sic": false,
+"crea": [
+"p07"
+],
+"riv": null,
+"era": "mr",
+"cond": null,
+"x": "subito"
+},
+"mr16": {
+"t": "intr",
+"n": "Concussione",
+"k": "graft",
+"era": "mr"
+},
+"mr17": {
+"t": "intr",
+"n": "Traffico di influenze",
+"k": "traffico",
+"era": "mr"
+},
+"mr18": {
+"t": "guerra",
+"n": "Guerra Giugurtina",
+"serie": "giugurtina",
+"num": 1,
+"tot": 1,
+"land": 8,
+"fs": 2,
+"nav": 0,
+"D": [
+14
+],
+"S": [
+13
+],
+"bottino": 25,
+"att": true,
+"sic": false,
+"crea": [],
+"riv": null,
+"era": "mr",
+"cond": null,
+"x": ""
+},
+"mr19": {
+"t": "guerra",
+"n": "Guerra Lusitana",
+"serie": "spagnola",
+"num": 1,
+"tot": 3,
+"land": 6,
+"fs": 2,
+"nav": 0,
+"D": [
+6
+],
+"S": [
+11,
+16
+],
+"bottino": 0,
+"att": true,
+"sic": false,
+"crea": [],
+"riv": null,
+"era": "mr",
+"cond": "p09p10",
+"x": ""
+},
+"mr20": {
+"t": "legge",
+"n": "Riforme militari",
+"k": "riforme",
+"era": "mr"
+},
+"mr21": {
+"t": "intr",
+"n": "Folla incitata alla violenza",
+"k": "folla",
+"era": "mr"
+},
+"mr22": {
+"t": "intr",
+"n": "Assassinio di un Tribuno",
+"k": "omicidio",
+"era": "mr"
+},
+"mr23": {
+"t": "intr",
+"n": "Assassinio di un Tribuno",
+"k": "omicidio",
+"era": "mr"
+},
+"mr24": {
+"t": "guerra",
+"n": "Guerra Numantina",
+"serie": "spagnola",
+"num": 2,
+"tot": 3,
+"land": 8,
+"fs": 2,
+"nav": 0,
+"D": [
+14
+],
+"S": [
+11,
+18
+],
+"bottino": 0,
+"att": true,
+"sic": false,
+"crea": [],
+"riv": null,
+"era": "mr",
+"cond": "p09",
+"x": ""
+},
+"mr25": {
+"t": "evf",
+"n": "Lascito di Pergamo",
+"k": "pergamo",
+"era": "mr"
+},
+"mr26": {
+"t": "sta",
+"n": "P. Popillio Lenate",
+"id": "23A",
+"mil": 2,
+"ora": 5,
+"lea": 6,
+"inf": 4,
+"pop": 0,
+"nem": [
+"25A",
+"25B",
+"7A"
+],
+"ami": [],
+"dote": "lenate",
+"era": "mr"
+},
+"mr27": {
+"t": "fam",
+"n": "Popillius",
+"id": 23,
+"mil": 1,
+"ora": 3,
+"lea": 7,
+"inf": 3,
+"pop": 0,
+"era": "mr"
+},
+"mr28": {
+"t": "fam",
+"n": "Porcius",
+"id": 22,
+"mil": 2,
+"ora": 4,
+"lea": 10,
+"inf": 1,
+"pop": 0,
+"era": "mr"
+},
+"mr29": {
+"t": "intr",
+"n": "Guardia del corpo segreta",
+"k": "guardia",
+"era": "mr"
+},
+"mr30": {
+"t": "intr",
+"n": "Guardia del corpo segreta",
+"k": "guardia",
+"era": "mr"
+},
+"mr31": {
+"t": "fam",
+"n": "Sempronius",
+"id": 25,
+"mil": 1,
+"ora": 3,
+"lea": 6,
+"inf": 3,
+"pop": 0,
+"era": "mr"
+},
+"mr32": {
+"t": "legge",
+"n": "Legge Servilia",
+"k": "servilia",
+"era": "mr"
+},
+"mr33": {
+"t": "sta",
+"n": "C. Servilio Glaucia",
+"id": "21A",
+"mil": 1,
+"ora": 3,
+"lea": 3,
+"inf": 2,
+"pop": 0,
+"nem": [
+"1C"
+],
+"ami": [],
+"dote": "glaucia",
+"era": "mr"
+},
+"mr34": {
+"t": "fam",
+"n": "Servilius",
+"id": 21,
+"mil": 3,
+"ora": 4,
+"lea": 9,
+"inf": 4,
+"pop": 0,
+"era": "mr"
+},
+"mr35": {
+"t": "guerra",
+"n": "2ª Rivolta degli Schiavi Siciliani",
+"serie": "schiavi",
+"num": 2,
+"tot": 3,
+"land": 7,
+"fs": 1,
+"nav": 0,
+"D": [
+7
+],
+"S": [
+15
+],
+"bottino": 0,
+"att": true,
+"sic": true,
+"crea": [],
+"riv": null,
+"era": "mr",
+"cond": "p14",
+"x": "granosic"
+},
+"mr36": {
+"t": "sta",
+"n": "T. Sempronio Gracco",
+"id": "25A",
+"mil": 1,
+"ora": 4,
+"lea": 6,
+"inf": 3,
+"pop": 2,
+"nem": [],
+"ami": [
+"25B"
+],
+"dote": "gracco",
+"era": "mr"
+},
+"mr37": {
+"t": "legge",
+"n": "La tradizione si erode",
+"k": "tradizione",
+"era": "mr"
+},
+"mr38": {
+"t": "intr",
+"n": "Tribuno",
+"k": "tribuno",
+"era": "mr"
+},
+"mr39": {
+"t": "intr",
+"n": "Tribuno",
+"k": "tribuno",
+"era": "mr"
+},
+"mr40": {
+"t": "intr",
+"n": "Tribuno",
+"k": "tribuno",
+"era": "mr"
+},
+"mr41": {
+"t": "intr",
+"n": "Tribuno",
+"k": "tribuno",
+"era": "mr"
+},
+"mr42": {
+"t": "intr",
+"n": "Tribuno",
+"k": "tribuno",
+"era": "mr"
+},
+"mr43": {
+"t": "intr",
+"n": "Tribuno",
+"k": "tribuno",
+"era": "mr"
+},
+"mr44": {
+"t": "intr",
+"n": "Tribuno",
+"k": "tribuno",
+"era": "mr"
+},
+"mr45": {
+"t": "capo",
+"n": "Viriato",
+"serie": "spagnola",
+"f": 5,
+"D": [
+15
+],
+"S": [
+12
+],
+"era": "mr",
+"x": ""
+},
+"lr14": {
+"t": "fine",
+"n": "Fine dell'era",
+"era": "lr"
+},
+"p00": {
+"t": "prov",
+"n": "Aegyptus",
+"u": [
+[
+1,
+7
+],
+[
+1,
+3,
+0
+]
+],
+"d": [
+[
+1,
+7
+],
+[
+1,
+3,
+0
+]
+],
+"sempre": true
+},
+"p01": {
+"t": "prov",
+"n": "Africa",
+"u": [
+[
+1,
+-1
+],
+[
+2,
+-4
+]
+],
+"d": [
+[
+1,
+3
+],
+[
+1,
+1
+]
+],
+"sempre": false
+},
+"p02": {
+"t": "prov",
+"n": "Asia",
+"u": [
+[
+1,
+2
+],
+[
+2,
+-3
+]
+],
+"d": [
+[
+1,
+6
+],
+[
+2,
+3
+]
+],
+"sempre": false
+},
+"p03": {
+"t": "prov",
+"n": "Bithynia",
+"u": [
+[
+1,
+-4
+],
+[
+1,
+-2
+]
+],
+"d": [
+[
+1,
+2
+],
+[
+1,
+2
+]
+],
+"sempre": false
+},
+"p04": {
+"t": "prov",
+"n": "Cilicia et Cyprus",
+"u": [
+[
+1,
+-4
+],
+[
+-1,
+0
+]
+],
+"d": [
+[
+1,
+0
+],
+[
+-1,
+3
+]
+],
+"sempre": false
+},
+"p05": {
+"t": "prov",
+"n": "Creta et Cyrenaica",
+"u": [
+[
+1,
+-1
+],
+[
+1,
+-2
+]
+],
+"d": [
+[
+1,
+1
+],
+[
+1,
+2
+]
+],
+"sempre": false
+},
+"p06": {
+"t": "prov",
+"n": "Gallia Cisalpina",
+"u": [
+[
+1,
+-1
+],
+[
+1,
+-1
+]
+],
+"d": [
+[
+1,
+3
+],
+[
+2,
+-1
+]
+],
+"sempre": false
+},
+"p07": {
+"t": "prov",
+"n": "Gallia Narbonensis",
+"u": [
+[
+1,
+-3
+],
+[
+1,
+-3
+]
+],
+"d": [
+[
+1,
+1
+],
+[
+1,
+1
+]
+],
+"sempre": false
+},
+"p08": {
+"t": "prov",
+"n": "Gallia Transalpina",
+"u": [
+[
+1,
+-4
+],
+[
+1,
+-5
+]
+],
+"d": [
+[
+1,
+0
+],
+[
+1,
+1
+]
+],
+"sempre": false
+},
+"p09": {
+"t": "prov",
+"n": "Hispania Citerior",
+"u": [
+[
+1,
+-2
+],
+[
+-1,
+1
+]
+],
+"d": [
+[
+1,
+2
+],
+[
+1,
+1
+]
+],
+"sempre": false
+},
+"p10": {
+"t": "prov",
+"n": "Hispania Ulterior",
+"u": [
+[
+1,
+-3
+],
+[
+-1,
+-1
+]
+],
+"d": [
+[
+1,
+1
+],
+[
+1,
+-1
+]
+],
+"sempre": false
+},
+"p11": {
+"t": "prov",
+"n": "Illyricum",
+"u": [
+[
+1,
+-3
+],
+[
+-1,
+-1
+]
+],
+"d": [
+[
+1,
+0
+],
+[
+1,
+0
+]
+],
+"sempre": false
+},
+"p12": {
+"t": "prov",
+"n": "Macedonia",
+"u": [
+[
+1,
+1
+],
+[
+2,
+-2
+]
+],
+"d": [
+[
+2,
+-1
+],
+[
+2,
+2
+]
+],
+"sempre": false
+},
+"p13": {
+"t": "prov",
+"n": "Sardinia et Corsica",
+"u": [
+[
+1,
+-5
+],
+[
+-1,
+-1
+]
+],
+"d": [
+[
+1,
+-1
+],
+[
+-1,
+1
+]
+],
+"sempre": false
+},
+"p14": {
+"t": "prov",
+"n": "Sicilia",
+"u": [
+[
+1,
+0
+],
+[
+2,
+-2
+]
+],
+"d": [
+[
+1,
+4
+],
+[
+1,
+2
+]
+],
+"sempre": false
+},
+"p15": {
+"t": "prov",
+"n": "Syria",
+"u": [
+[
+1,
+-1
+],
+[
+1,
+0
+]
+],
+"d": [
+[
+1,
+3
+],
+[
+1,
+0
+]
+],
+"sempre": false
+},
+"ev00": {
+"t": "evento",
+"k": "alleati",
+"n": "Entusiasmo degli alleati",
+"n2": "Entusiasmo straordinario degli alleati"
+},
+"ev01": {
+"t": "evento",
+"k": "alleatodiserta",
+"n": "Gli alleati disertano",
+"n2": "Disertano le truppe ausiliarie romane"
+},
+"ev02": {
+"t": "evento",
+"k": "barbari",
+"n": "Incursioni barbariche",
+"n2": "Le incursioni barbariche aumentano"
+},
+"ev03": {
+"t": "evento",
+"k": "siccita",
+"n": "Siccità",
+"n2": "Siccità grave"
+},
+"ev04": {
+"t": "evento",
+"k": "capomuore",
+"n": "Muore un capo nemico",
+"n2": "Il nemico chiede la pace"
+},
+"ev05": {
+"t": "evento",
+"k": "nemicodiserta",
+"n": "Disertano gli alleati del nemico",
+"n2": "Disertano i mercenari del nemico"
+},
+"ev06": {
+"t": "evento",
+"k": "epidemia",
+"n": "Epidemia",
+"n2": "Epidemia straniera"
+},
+"ev07": {
+"t": "evento",
+"k": "presagi",
+"n": "Cattivi presagi",
+"n2": "Presagi ancora peggiori"
+},
+"ev08": {
+"t": "evento",
+"k": "disordini",
+"n": "Disordini interni",
+"n2": "Disordini interni più gravi"
+},
+"ev09": {
+"t": "evento",
+"k": "carenza",
+"n": "Carenza di uomini",
+"n2": "Carenza di uomini più grave"
+},
+"ev10": {
+"t": "evento",
+"k": "folla",
+"n": "Violenza della folla",
+"n2": "Violenza della folla più grave"
+},
+"ev11": {
+"t": "evento",
+"k": "disastro",
+"n": "Disastro naturale",
+"n2": "Disastro naturale diffuso"
+},
+"ev12": {
+"t": "evento",
+"k": "alleanza",
+"n": "Nuova alleanza",
+"n2": "Un'altra nuova alleanza"
+},
+"ev13": {
+"t": "evento",
+"k": "pretendente",
+"n": "Sorge un pretendente",
+"n2": "Il pretendente vince"
+},
+"ev14": {
+"t": "evento",
+"k": "rifugio",
+"n": "Rifugio",
+"n2": "Ritorno dal rifugio"
+},
+"ev15": {
+"t": "evento",
+"k": "rodi",
+"n": "Alleanza marittima con Rodi",
+"n2": "Rodi si impegna di più"
+},
+"ev16": {
+"t": "evento",
+"k": "tempesta",
+"n": "Tempesta in mare",
+"n2": "Un'altra tempesta in mare"
+},
+"ev17": {
+"t": "evento",
+"k": "verre",
+"n": "Processo a Verre",
+"n2": "Un altro processo per corruzione"
+}
+},
+"eventi_er": {
+"3": "folla",
+"4": "disastro",
+"5": "alleatodiserta",
+"6": "presagi",
+"7": "rifugio",
+"8": "epidemia",
+"9": "siccita",
+"10": "presagi",
+"11": "tempesta",
+"12": "carenza",
+"13": "alleati",
+"14": "alleanza",
+"15": "rodi",
+"16": "nemicodiserta",
+"17": "capomuore",
+"18": "verre"
+},
+"eventi_mr": {
+"3": "pretendente",
+"4": "tempesta",
+"5": "alleatodiserta",
+"6": "disastro",
+"7": "folla",
+"8": "disordini",
+"9": "siccita",
+"10": "presagi",
+"11": "epidemia",
+"12": "carenza",
+"13": "barbari",
+"14": "alleati",
+"15": "alleanza",
+"16": "nemicodiserta",
+"17": "verre",
+"18": "rodi"
+}
+}

@@ -76,6 +76,7 @@ func dadi(n: int) -> Array:
 func presagi() -> int:
 	return int(S.get("presagi", 0))
 func nota(t: String, tipo := "") -> void:
+	t = grammatica(t)
 	S.log.append([S.turno, t, tipo])
 	if stampa:
 		print("[%d %s] %s" % [S.turno, S.fase, t])
@@ -89,6 +90,44 @@ func nome(k: String) -> String:
 func nome_f(f: int) -> String:
 	return S.f[f].nome if f >= 0 else "il Foro"
 
+## "dei Azzurri" -> "degli Azzurri": articoli e preposizioni davanti ai nomi delle fazioni
+const _GLI := {"i": "gli", "I": "Gli", "dei": "degli", "Dei": "Degli", "ai": "agli", "Ai": "Agli", "dai": "dagli", "Dai": "Dagli", "sui": "sugli", "nei": "negli", "coi": "con gli", "con i": "con gli", "Con i": "Con gli", "tra i": "tra gli", "fra i": "fra gli"}
+func _vuole_gli(n: String) -> bool:
+	var l := n.to_lower()
+	if l.is_empty():
+		return false
+	if "aeiouhàèéìòù".contains(l[0]):
+		return true
+	if l[0] in ["z", "x", "y"]:
+		return true
+	if l.length() > 1 and ((l[0] == "s" and not "aeiou".contains(l[1])) or l.begins_with("gn") or l.begins_with("ps") or l.begins_with("pn")):
+		return true
+	return false
+var _re_gli := {}
+func grammatica(t: String) -> String:
+	if S.is_empty() or not S.has("f") or not t.contains(" "):
+		return t
+	for g in S.f:
+		var n: String = g.nome
+		if not t.contains(n) or not _vuole_gli(n):
+			continue
+		if not _re_gli.has(n):
+			var L := []
+			for a in _GLI:
+				L.append([RegEx.create_from_string("(^|[^\\p{L}])" + a + " " + n + "(?![\\p{L}])"), "$1" + _GLI[a] + " " + n])
+			_re_gli[n] = L
+		for r in _re_gli[n]:
+			t = r[0].sub(t, r[1], true)
+	return t
+	for g in S.f:
+		var n: String = g.nome
+		if not _vuole_gli(n) or not t.contains(n):
+			continue
+		for a in _GLI:
+			var re := RegEx.create_from_string("(^|[^\\p{L}])" + a + " " + n + "(?![\\p{L}])")
+			t = re.sub(t, "$1" + _GLI[a] + " " + n, true)
+	return t
+
 # ================================================================ decisioni
 ## Chiede una decisione a una fazione e aspetta la risposta.
 ## d = {q: tag per la IA, k: "scelta"|"multi"|"numero"|"tesoro", t: titolo, s: spiegazione, o: opzioni}
@@ -97,6 +136,15 @@ func chiedi(f: int, d: Dictionary) -> Variant:
 	d.nd = nd
 	if not d.has("k"):
 		d.k = "scelta"
+	for c in ["t", "s"]:
+		if d.get(c) is String:
+			d[c] = grammatica(d[c])
+	if d.get("o") is Array:
+		for x in d.o:
+			if x is Dictionary:
+				for c in ["t", "d"]:
+					if x.get(c) is String:
+						x[c] = grammatica(x[c])
 	var g: Dictionary = S.f[f]
 	if g.ia:
 		if ritmo > 0:

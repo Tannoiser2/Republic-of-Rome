@@ -607,7 +607,13 @@ static func rispondi(m, f: int, d: Dictionary) -> Variant:
 		"offerta":
 			var p: Dictionary = d.proposta
 			var u: float = utilita(m, f, p)
-			return 0 if d.talenti >= -u * diffidenza(m, f, int(d.da)) else 1
+			var val: float = float(d.talenti) if d.get("cosa", "talenti") == "talenti" else Accordi.valore_patto(m, d.cosa, int(d.da))
+			return 0 if u >= 0 or val >= -u * diffidenza(m, f, int(d.da)) else 1
+		"richiesta":
+			var p: Dictionary = d.proposta
+			var u: float = utilita(m, f, p)
+			var costo: float = float(d.talenti) if d.get("cosa", "talenti") == "talenti" else 5.0
+			return 0 if u >= costo else 1
 	if d.get("q", "") == "guarn_leg":
 		return mini(2, int(d.max))
 	if d.get("q", "") == "gabinia":

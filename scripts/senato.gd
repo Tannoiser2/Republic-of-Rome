@@ -104,6 +104,13 @@ func vota(p: Dictionary, proponente: int, tribuno := false) -> bool:
 			o.append({"t": "Sì, e compro voti", "d": "1 talento personale = 1 voto", "v": "si+"})
 			o.append({"t": "No, e compro voti", "v": "no+"})
 		var stato := "Finora %d sì e %d no." % [si, no]
+		var impegni: Array = S.accordi.filter(func(a): return a.a == f and a.firma == p.get("firma", p.t) and a.stato == "atteso")
+		if not impegni.is_empty() and not S.f[f].ia:
+			if impegni.any(func(a): return a.pub):
+				o = o.filter(func(x): return x.v in ["si", "si+"])
+				stato += " Accordo pubblico con i %s: devi votare sì." % m.nome_f(impegni[0].da)
+			else:
+				stato += " Hai promesso in privato il sì ai %s: nessuno ti obbliga, ma se ne ricorderanno." % m.nome_f(impegni[0].da)
 		var v: String = await m.scegli(f, "voto", p.t, stato + " " + p.get("s", ""), o, {"proposta": p, "si": si, "no": no})
 		if v == "veto_pm":
 			S.aula.pm_veto = true
@@ -259,12 +266,29 @@ func consoli() -> void:
 		for k in el:
 			var s: Dictionary = S.sen[k]
 			o.append({"t": s.n, "d": "%s · INF %d ORA %d MIL %d POP %d" % [m.nome_f(s.f), s.inf, s.ora, s.mil, s.pop], "c": s.carta, "v": k, "sen": k})
-		var sc: Array = await m.chiedi(f, {"q": "consoli", "k": "multi", "min": 2, "max": 2, "t": "Proponi i due consoli", "s": "Presiedi il Senato: scegli la coppia di candidati da mettere ai voti. Una coppia respinta non si può ripresentare.", "o": o, "coppie": libere})
+		var cd: Dictionary = Accordi.carica_dovuta(m, f, el)
+		var sc: Array = await m.chiedi(f, {"q": "consoli", "k": "multi", "min": 2, "max": 2, "t": "Proponi i due consoli", "s": "Presiedi il Senato: scegli la coppia di candidati da mettere ai voti. Una coppia respinta non si può ripresentare." + Accordi.avviso_carica(m, cd), "o": o, "coppie": libere})
 		if sc.size() != 2:
 			sc = [0, 1]
 		var c := [o[sc[0]].v, o[sc[1]].v]
 		if fatte.has(_firma_coppia(c)):
 			c = libere[0]
+		if not cd.is_empty():
+			var ha := c.any(func(k): return S.sen[k].f == cd.patto.cred)
+			if not ha and cd.obbligo:
+				# l'accordo impone un loro senatore: entra al posto del candidato più debole che non sia della fazione di chi presiede
+				var cand: Array = cd.cand.duplicate()
+				cand.sort_custom(func(a, b): return S.sen[a].inf > S.sen[b].inf)
+				var via: int = 1 if S.sen[c[0]].f == f and S.sen[c[1]].f != f else (0 if S.sen[c[1]].f == f and S.sen[c[0]].f != f else (0 if S.sen[c[0]].inf < S.sen[c[1]].inf else 1))
+				for k in cand:
+					var c2 := c.duplicate()
+					c2[via] = k
+					if c2[0] != c2[1] and not fatte.has(_firma_coppia(c2)):
+						m.nota("Per l'accordo con i %s, %s prende il posto di %s" % [m.nome_f(cd.patto.cred), m.nome(k), m.nome(c[via])], "accordo")
+						c = c2
+						ha = true
+						break
+			Accordi.esito_carica(m, cd, ha)
 		var p := {"tipo": "consoli", "t": "Consoli: %s e %s" % [m.nome(c[0]), m.nome(c[1])], "cand": c, "firma": _firma_coppia(c)}
 		if await vota(p, f):
 			eletti = c
@@ -363,10 +387,14 @@ func censore() -> void:
 			m.nota("%s è nominato Censore" % m.nome(eletto))
 			break
 		tentativi += 1
+		var cd: Dictionary = Accordi.carica_dovuta(m, f_pres(), lib)
+		if not cd.is_empty() and cd.obbligo:
+			lib = cd.cand
 		var o := []
 		for k in lib:
 			o.append({"t": m.nome(k), "d": "%s · INF %d ORA %d" % [m.nome_f(S.sen[k].f), S.sen[k].inf, S.sen[k].ora], "c": S.sen[k].carta, "v": k, "sen": k})
-		var k: String = await m.scegli(f_pres(), "censore", "Proponi il Censore", "Il Censore conduce i processi. Deve essere un ex console.", o)
+		var k: String = await m.scegli(f_pres(), "censore", "Proponi il Censore", "Il Censore conduce i processi. Deve essere un ex console." + Accordi.avviso_carica(m, cd), o)
+		Accordi.esito_carica(m, cd, S.sen[k].f == (cd.patto.cred if not cd.is_empty() else -9))
 		if await vota({"tipo": "censore", "t": "Censore: %s" % m.nome(k), "cand": k, "firma": "censore|" + k}, f_pres()):
 			eletto = k
 	for x in m.vivi():
@@ -608,13 +636,17 @@ func governatori() -> void:
 				eletto = (lib if not lib.is_empty() else el)[0]
 				break
 			tent += 1
+			var cd: Dictionary = Accordi.carica_dovuta(m, f_pres(), lib)
+			if not cd.is_empty() and cd.obbligo:
+				lib = cd.cand
 			var o := []
 			for k in lib:
 				var s: Dictionary = S.sen[k]
 				o.append({"t": s.n, "d": "%s · %d voti a Roma" % [m.nome_f(s.f) if s.f >= 0 else "del Foro", m.voti(k)], "c": s.carta, "v": k, "sen": k})
 			var cp: Dictionary = m.C[p]
 			var tab: Array = cp.d if S.prov[p].svil else cp.u
-			var k: String = await m.scegli(f_pres(), "governatore", "Governatore della %s" % cp.n, "Il governatore lascia Roma per 3 turni (niente voti in Senato). Spoglie %s, entrate per lo Stato %s." % [m._espr(tab[0]), m._espr(tab[1])], o, {"prov": p})
+			var k: String = await m.scegli(f_pres(), "governatore", "Governatore della %s" % cp.n, "Il governatore lascia Roma per 3 turni (niente voti in Senato). Spoglie %s, entrate per lo Stato %s." % [m._espr(tab[0]), m._espr(tab[1])] + Accordi.avviso_carica(m, cd), o, {"prov": p})
+			Accordi.esito_carica(m, cd, S.sen[k].f == (cd.patto.cred if not cd.is_empty() else -9))
 			if await vota({"tipo": "governatore", "t": "%s governatore della %s" % [m.nome(k), cp.n], "cand": k, "prov": p, "firma": "gov|%s|%s" % [p, k]}, f_pres()):
 				eletto = k
 		await _manda_governatore(eletto, p)
@@ -760,10 +792,15 @@ func esegui(v: Array, f: int, tribuno := false) -> bool:
 				S.aula.congedate = true
 		"conc":
 			var c: String = v[1]
+			var lib: Array = m.in_roma()
+			var cd: Dictionary = Accordi.carica_dovuta(m, f, lib)
+			if not cd.is_empty() and cd.obbligo:
+				lib = cd.cand
 			var o := []
-			for k in m.in_roma():
+			for k in lib:
 				o.append({"t": m.nome(k), "d": "%s · %d concessioni" % [m.nome_f(S.sen[k].f), S.sen[k].conc.size()], "c": S.sen[k].carta, "v": k, "sen": k})
-			var k: String = await m.scegli(f, "conc_a", "A chi va %s?" % m.C[c].n, "La proposta si vota una sola volta per turno.", o, {"conc": c})
+			var k: String = await m.scegli(f, "conc_a", "A chi va %s?" % m.C[c].n, "La proposta si vota una sola volta per turno." + Accordi.avviso_carica(m, cd), o, {"conc": c})
+			Accordi.esito_carica(m, cd, S.sen[k].f == (cd.patto.cred if not cd.is_empty() else -9))
 			fatte["conc|" + c] = true
 			if await vota({"tipo": "conc", "t": "Concessione %s a %s" % [m.C[c].n, m.nome(k)], "conc": c, "cand": k, "firma": "conc|" + c}, f, tribuno):
 				S.foro_conc.erase(c)

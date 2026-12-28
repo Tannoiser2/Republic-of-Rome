@@ -174,7 +174,7 @@ func si_no(f: int, q: String, t: String, s: String, extra := {}) -> bool:
 func nuova(cfg: Dictionary, giocatori: Array) -> void:
 	S = {"cfg": cfg, "turno": 0, "fase": "inizio", "f": [], "sen": {}, "mazzo": [], "scarti": [], "foro_sen": [], "curia_sen": [], "curia_conc": [], "foro_conc": [], "capi_curia": [],
 		"guerre": {}, "ordine_guerre": [], "prov": {}, "foro_prov": [], "leg": [], "flo": [], "tesoro": 100, "disordini": 0, "eventi": {}, "leggi": [], "agrarie": [], "carenza": 0, "noreclute": false,
-		"presagi": 0, "log": [], "fine": false, "vincitore": -1, "esito": "", "era_finita": false, "mod_combattimento": [], "ultimo": {}, "accordi": [], "rancori": {}, "ribelle": "", "cfl": "",
+		"presagi": 0, "log": [], "fine": false, "vincitore": -1, "esito": "", "era_finita": false, "mod_combattimento": [], "ultimo": {}, "accordi": [], "patti": [], "rancori": {}, "ribelle": "", "cfl": "",
 		"dado": [], "voto": {}, "aula": {}, "seq": 0}
 	for i in giocatori.size():
 		var p: Dictionary = giocatori[i]

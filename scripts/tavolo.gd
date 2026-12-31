@@ -313,7 +313,9 @@ func _mappa(q: Control, r: Rect2) -> void:
 		var pp: Dictionary = p
 		b.pressed.connect(func(): lente.emit(pp.c, "[b]%s[/b]%s\n%s" % [pp.n, " (sviluppata)" if pp.svil else "", ("Governatore: %s, ancora %d anni di mandato." % [pp.gov, pp.term]) if pp.gov != "" else "Senza governatore: il Senato deve eleggerlo."]))
 		UI.metti(q, b, Rect2(c - Vector2(sz, sz) / 2, Vector2(sz, sz)))
-		var et: String = str(p.gov) if p.gov != "" else "da assegnare"
+		if p.gov == "":
+			continue
+		var et: String = str(p.gov)
 		var lb := UI.testo(et, int(clampf(sz * .62, 11, 16)), Color(1, .93, .75), UI.font_grasso)
 		lb.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		lb.add_theme_color_override("font_outline_color", Color(.12, .06, .02))
@@ -328,44 +330,10 @@ func _mappa(q: Control, r: Rect2) -> void:
 		im.position = Vector2(e[2] + 2, ih * .07)
 		fr.add_child(im)
 		UI.metti(fr, UI.testo(str(e[1]), int(ih * .6), UI.ORO2, UI.font_titoli), Rect2(e[2] + ih * .95, 0, ih * .7, ih * 1.05))
-	# guerre: carte appuntate vicino alla loro regione, senza sovrapporsi
-	var G := []
-	for g in v.guerre:
-		var serie: String = str(Motore.C[g.c].get("serie", ""))
-		var dove: Vector2 = GUERRE.get(serie, Vector2(.6, .3))
-		if serie.begins_with("riv"):
-			dove = PROV.get(serie.substr(3), dove)
-		var grande: bool = g.stato in ["attiva", "nonpers"]
-		var cw := clampf(w * (.17 if grande else .12), 90, 240)
-		var ch := cw * 501.0 / 700.0
-		G.append({"g": g, "a": pt.call(dove), "c": pt.call(dove) + Vector2(0, -ch * .2), "s": Vector2(cw, ch)})
-	for it in 60:
-		for i in G.size():
-			for j in G.size():
-				if i >= j:
-					continue
-				var A: Dictionary = G[i]
-				var B: Dictionary = G[j]
-				var d: Vector2 = B.c - A.c
-				var ox: float = (A.s.x + B.s.x) / 2 + 6 - absf(d.x)
-				var oy: float = (A.s.y + B.s.y) / 2 + 24 - absf(d.y)
-				if ox > 0 and oy > 0:
-					if ox < oy:
-						var sx := signf(d.x) if d.x != 0 else 1.0
-						A.c.x -= sx * ox / 2
-						B.c.x += sx * ox / 2
-					else:
-						var sy := signf(d.y) if d.y != 0 else 1.0
-						A.c.y -= sy * oy / 2
-						B.c.y += sy * oy / 2
-		for e in G:
-			e.c.x = clampf(e.c.x, r.position.x + e.s.x / 2 + 2, r.end.x - e.s.x / 2 - 2)
-			e.c.y = clampf(e.c.y, r.position.y + e.s.y / 2 + 2, r.end.y - e.s.y / 2 - 22)
-	var linee := Linee.new()
-	linee.mouse_filter = MOUSE_FILTER_IGNORE
-	UI.metti(q, linee, Rect2(Vector2.ZERO, q.size))
-	for e in G:
-		linee.L.append([e.a, e.c])
+	# guerre: negli spazi della griglia della mappa (4 x 3), le attive per prime
+	var ordine := {"attiva": 0, "nonpers": 1, "imminente": 2, "inattiva": 3}
+	var G: Array = v.guerre.duplicate()
+	G.sort_custom(func(a, b): return ordine[a.stato] < ordine[b.stato])
 	if G.is_empty():
 		var l := UI.titolo("Roma è in pace", int(clampf(w * .03, 18, 30)), Color(1, .9, .6))
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -374,23 +342,28 @@ func _mappa(q: Control, r: Rect2) -> void:
 		UI.metti(q, l, Rect2(r.position.x, r.position.y + h * .86, w, 40))
 	var colori := {"attiva": UI.ROSSO2, "nonpers": Color(.85, .35, .1), "imminente": Color(.7, .55, .15), "inattiva": Color(.4, .35, .3)}
 	var nomi := {"attiva": "ATTIVA", "nonpers": "NON COMBATTUTA", "imminente": "IMMINENTE", "inattiva": "INATTIVA"}
-	for e in G:
-		var g: Dictionary = e.g
-		var rr := Rect2(e.c - e.s / 2, e.s)
+	var sw := w / 4.0
+	var sh := h / 3.0
+	for n in mini(G.size(), 12):
+		var g: Dictionary = G[n]
+		var cella := Rect2(r.position + Vector2((n % 4) * sw, (n / 4) * sh), Vector2(sw, sh)).grow(-3)
+		var cw := minf(cella.size.x, cella.size.y * 700.0 / 501.0)
+		var ch := cw * 501.0 / 700.0
+		var rr := Rect2(cella.position + (cella.size - Vector2(cw, ch)) / 2, Vector2(cw, ch))
 		var c := UI.Carta.new(g.c)
 		c.acceso = g.stato in ["attiva", "nonpers"]
 		c.scura = g.stato == "inattiva"
 		c.tocca.connect(func(): lente.emit(g.c, _descr_guerra(g)))
 		UI.metti(q, c, rr)
-		var fs := int(clampf(e.s.y / 8.5, 11, 17))
+		var fs := int(clampf(ch / 10.0, 11, 17))
 		var bh2 := fs + 8.0
 		var forza := "%s · %d" % [nomi[g.stato], g.terra] + (" · mare %d" % g.mare if int(g.mare) > 0 else "")
-		var fb := UI.pannello(q, Rect2(rr.position.x, rr.end.y, rr.size.x, bh2), UI.riquadro(Color(colori[g.stato].darkened(.35), .95), Color(.85, .65, .25), 1, 3, 0))
+		var fb := UI.pannello(q, Rect2(rr.position.x, rr.end.y - bh2, rr.size.x, bh2), UI.riquadro(Color(colori[g.stato].darkened(.35), .92), Color(0, 0, 0, 0), 0, 0, 0))
 		var fl := UI.testo(forza, fs, Color(1, .92, .65), UI.font_titoli)
 		fl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		UI.metti(fb, fl, Rect2(2, 0, rr.size.x - 4, bh2))
 		if not g.cmd.is_empty():
-			var cb := UI.pannello(q, Rect2(rr.position.x, rr.end.y - bh2, rr.size.x, bh2), UI.riquadro(Color(.1, .12, .2, .88), Color(0, 0, 0, 0), 0, 0, 0))
+			var cb := UI.pannello(q, Rect2(rr.position.x, rr.end.y - 2 * bh2, rr.size.x, bh2), UI.riquadro(Color(.1, .12, .2, .88), Color(0, 0, 0, 0), 0, 0, 0))
 			var cl := UI.testo("%s · %d leg. %d fl." % [", ".join(g.cmd), g.leg, g.flo], fs - 1, Color(1, .92, .65), UI.font_grasso)
 			cl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			UI.metti(cb, cl, Rect2(2, 0, rr.size.x - 4, bh2))

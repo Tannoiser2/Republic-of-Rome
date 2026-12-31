@@ -80,8 +80,8 @@ func nota(t: String, tipo := "") -> void:
 	S.log.append([S.turno, t, tipo])
 	if stampa:
 		print("[%d %s] %s" % [S.turno, S.fase, t])
-	if S.log.size() > 400:
-		S.log = S.log.slice(-400)
+	if S.log.size() > 2500:
+		S.log = S.log.slice(-2500)
 	if tipo != "":
 		S.ultimo = {"t": t, "tipo": tipo, "n": S.log.size()}
 	cambiato.emit()
@@ -119,14 +119,6 @@ func grammatica(t: String) -> String:
 		for r in _re_gli[n]:
 			t = r[0].sub(t, r[1], true)
 	return t
-	for g in S.f:
-		var n: String = g.nome
-		if not _vuole_gli(n) or not t.contains(n):
-			continue
-		for a in _GLI:
-			var re := RegEx.create_from_string("(^|[^\\p{L}])" + a + " " + n + "(?![\\p{L}])")
-			t = re.sub(t, "$1" + _GLI[a] + " " + n, true)
-	return t
 
 # ================================================================ decisioni
 ## Chiede una decisione a una fazione e aspetta la risposta.
@@ -155,7 +147,13 @@ func chiedi(f: int, d: Dictionary) -> Variant:
 			g.pensa = false
 		g.pend = null
 		var r: Variant = IA.rispondi(self, f, d)
-		return _valida(d, r)
+		# IA più deboli: ogni tanto una scelta a caso
+		var errore: float = {1: .3, 2: .08}.get(int(g.get("liv", 3)), 0.0)
+		if d.k == "scelta" and d.o.size() > 1 and rng.randf() < errore:
+			r = rng.randi_range(0, d.o.size() - 1)
+		var vv: Variant = _valida(d, r)
+		_registra(f, d, vv)
+		return vv
 	g.pend = d
 	g.risp = null
 	cambiato.emit()
@@ -166,7 +164,26 @@ func chiedi(f: int, d: Dictionary) -> Variant:
 	var v: Variant = g.risp
 	g.pend = null
 	g.risp = null
+	_registra(f, d, v)
 	return v
+## registro delle decisioni, scaricabile a fine partita per allenare la IA
+func _registra(f: int, d: Dictionary, r: Variant) -> void:
+	if not S.has("registro"):
+		S.registro = []
+	var o := []
+	if d.get("o") is Array:
+		for x in d.o:
+			if o.size() < 12:
+				o.append(str(x.get("t", "")) if x is Dictionary else str(x))
+	S.registro.append({"turno": S.turno, "fase": S.fase, "f": f, "ia": S.f[f].ia, "q": str(d.get("q", "")), "k": d.k, "t": str(d.get("t", "")), "o": o, "r": r, "tesoro": S.tesoro, "disordini": S.disordini})
+	if S.registro.size() > 3000:
+		S.registro = S.registro.slice(-3000)
+func esporta_log() -> String:
+	var fz := []
+	for i in S.f.size():
+		var g: Dictionary = S.f[i]
+		fz.append({"nome": g.nome, "ia": g.ia, "liv": g.get("liv", 2), "carattere": g.carattere.get("nome", "") if g.ia else "", "influenza": influenza_f(i)})
+	return JSON.stringify({"gioco": "La Repubblica di Roma", "cfg": S.cfg, "turni": S.turno, "esito": S.esito, "vincitore": S.vincitore, "fazioni": fz, "cronaca": S.log, "decisioni": S.get("registro", [])}, "  ")
 func rispondi(f: int, n: int, v: Variant) -> bool:
 	if f < 0 or f >= S.f.size():
 		return false
@@ -226,7 +243,7 @@ func nuova(cfg: Dictionary, giocatori: Array) -> void:
 		"dado": [], "voto": {}, "aula": {}, "seq": 0}
 	for i in giocatori.size():
 		var p: Dictionary = giocatori[i]
-		S.f.append({"nome": p.get("nome", FAZIONI[i]), "col": p.get("col", i), "ia": p.get("ia", false), "liv": p.get("liv", 2), "uid": p.get("uid", ""), "volto": p.get("volto", i),
+		S.f.append({"nome": p.get("nome", FAZIONI[i]), "col": p.get("col", i), "ia": p.get("ia", false), "liv": p.get("liv", 3), "uid": p.get("uid", ""), "volto": p.get("volto", i),
 			"tesoro": 0, "mano": [], "capo": "", "pend": null, "risp": null, "pensa": false, "neutrale": p.get("neutrale", ""), "carattere": p.get("carattere", IA.carattere(i)), "fama": 0})
 	for n in 25:
 		S.leg.append({"n": n + 1, "vet": false, "fed": "", "loc": "pool"})

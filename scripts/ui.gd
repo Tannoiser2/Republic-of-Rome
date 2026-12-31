@@ -188,3 +188,117 @@ class Carta extends Control:
 			draw_rect(r.grow(4), UI.ROSSO2, false, 7)
 		elif acceso:
 			draw_rect(r.grow(3), UI.ORO2, false, 5)
+
+## la carta di un senatore con i valori attuali sopra le caselle stampate:
+## popolarità, influenza, cavalieri, talenti, carica, dove si trova, capo di fazione
+class Senatore extends Control:
+	signal tocca
+	var s := {}
+	var capo := false
+	var acceso := false
+	var sel := false
+	const BOX := {"pop": Rect2(.062, .632, .176, .256), "inf": Rect2(.312, .632, .332, .256), "cav": Rect2(.728, .632, .18, .256)}
+	const UFF := {"dittatore": "DITTATORE", "console_roma": "CONSOLE DI ROMA", "console_campo": "CONSOLE SUL CAMPO", "censore": "CENSORE", "magister": "MAGISTER EQUITUM"}
+	func _init(ss := {}, cp := false) -> void:
+		s = ss
+		capo = cp
+		mouse_filter = Control.MOUSE_FILTER_STOP
+	func _gui_input(e: InputEvent) -> void:
+		if (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT) or (e is InputEventScreenTouch and e.pressed):
+			tocca.emit()
+			accept_event()
+	func area() -> Rect2:
+		var a := 700.0 / 501.0
+		var w := size.x
+		var h := w / a
+		if h > size.y:
+			h = size.y
+			w = h * a
+		return Rect2((size - Vector2(w, h)) / 2, Vector2(w, h))
+	func _draw() -> void:
+		if s.is_empty():
+			return
+		var r := area()
+		var t := UI.carta(str(s.get("carta", "")))
+		var lontano: bool = str(s.get("dove", "roma")) not in ["roma", ""]
+		if t:
+			draw_texture_rect(t, r, false, Color(.82, .82, .82) if lontano else Color.WHITE)
+		var W := r.size.x
+		var H := r.size.y
+		var o := r.position
+		var ft: Font = UI.font_titoli
+		# caselle: popolarità, influenza, cavalieri
+		var vals := {"pop": int(s.get("pop", 0)), "inf": int(s.get("inf", 0)), "cav": int(s.get("cav", 0))}
+		for k in BOX:
+			var b: Rect2 = BOX[k]
+			var br := Rect2(o + Vector2(b.position.x * W, b.position.y * H), Vector2(b.size.x * W, b.size.y * H))
+			var sb := UI.riquadro(Color(.98, .95, .86, .97), Color(.45, .3, .15), maxi(1, int(H / 160)), int(H / 40), 0)
+			draw_style_box(sb, br)
+			var val: int = vals[k]
+			var col: Color = UI.ROSSO if k == "inf" else (Color(.65, .1, .08) if val < 0 else UI.INCHIOSTRO)
+			if k == "cav" and val == 0:
+				col = Color(UI.GRIGIO, .55)
+			var px := int(br.size.y * .78)
+			var ts := str(val)
+			var tw := ft.get_string_size(ts, HORIZONTAL_ALIGNMENT_LEFT, -1, px)
+			draw_string(ft, Vector2(br.position.x + (br.size.x - tw.x) / 2, br.position.y + br.size.y * .5 + px * .36), ts, HORIZONTAL_ALIGNMENT_LEFT, -1, px, col)
+		# talenti: moneta in alto a sinistra
+		var cr := H * .085
+		var cc := o + Vector2(W * .075, H * .1)
+		draw_circle(cc + Vector2(1, 2), cr, Color(0, 0, 0, .3))
+		draw_circle(cc, cr, Color(.86, .68, .25))
+		draw_arc(cc, cr * .82, 0, TAU, 24, Color(.6, .42, .1), maxf(1, H / 200))
+		var tal := str(int(s.get("tes", 0)))
+		var tpx := int(cr * (1.1 if tal.length() < 2 else .9))
+		var tsz := ft.get_string_size(tal, HORIZONTAL_ALIGNMENT_LEFT, -1, tpx)
+		draw_string(ft, cc + Vector2(-tsz.x / 2, tpx * .36), tal, HORIZONTAL_ALIGNMENT_LEFT, -1, tpx, Color(.25, .14, .04))
+		# capo di fazione e voti, in alto a destra
+		var fs := int(maxf(10, H * .062))
+		var y_dx := H * .03
+		if capo:
+			var cw := W * .2
+			var cap := Rect2(o + Vector2(W - cw - W * .025, y_dx), Vector2(cw, H * .085))
+			draw_style_box(UI.riquadro(Color(.8, .6, .15), Color(.4, .25, .05), 1, 3, 0), cap)
+			_scritta("CAPO", cap, fs, Color(.2, .1, .02))
+			y_dx += H * .095
+		var vt := "%d vot%s" % [int(s.get("voti", 0)), "o" if int(s.get("voti", 0)) == 1 else "i"]
+		var vr := Rect2(o + Vector2(W - W * .2 - W * .025, y_dx), Vector2(W * .2, H * .075))
+		draw_style_box(UI.riquadro(Color(.2, .12, .07, .85), Color(0, 0, 0, 0), 0, 3, 0), vr)
+		_scritta(vt, vr, int(fs * .9), UI.PERG)
+		# fascia: carica, luogo, eserciti
+		var parti := []
+		var rosso := false
+		if str(s.get("uff", "")) != "":
+			parti.append(UFF.get(str(s.uff), str(s.uff)))
+			rosso = true
+		if str(s.get("luogo", "")) != "":
+			parti.append(str(s.luogo))
+		if int(s.get("leg", 0)) + int(s.get("flo", 0)) > 0:
+			parti.append("%d leg. %d fl." % [int(s.leg), int(s.flo)])
+		var chips := []
+		if s.get("exc", false):
+			chips.append("ex console")
+		if s.get("corr", false):
+			chips.append("corrotto")
+		if not chips.is_empty():
+			parti.append(", ".join(chips))
+		if not parti.is_empty():
+			var fr := Rect2(o + Vector2(0, H * .515), Vector2(W, H * .105))
+			var fc := Color(.55, .12, .08, .9) if rosso else Color(.16, .22, .32, .85)
+			if str(s.get("dove", "")) == "ribelle":
+				fc = Color(.75, .05, .03, .95)
+			draw_rect(fr, fc)
+			draw_line(fr.position, fr.position + Vector2(W, 0), Color(.85, .65, .25), maxf(1, H / 220))
+			draw_line(fr.position + Vector2(0, fr.size.y), fr.end, Color(.85, .65, .25), maxf(1, H / 220))
+			_scritta(" · ".join(parti), fr, int(fr.size.y * .62), Color(1, .9, .6))
+		if sel:
+			draw_rect(r.grow(3), UI.ROSSO2, false, maxf(4, H / 30))
+		elif acceso:
+			draw_rect(r.grow(2), UI.ORO2, false, maxf(3, H / 45))
+	func _scritta(t: String, r: Rect2, px: int, col: Color) -> void:
+		var f: Font = UI.font_titoli
+		var w := f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+		while w > r.size.x - 6 and px > 8:
+			px -= 1
+			w = f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+		draw_string(f, Vector2(r.position.x + (r.size.x - w) / 2, r.position.y + r.size.y * .5 + px * .36), t, HORIZONTAL_ALIGNMENT_LEFT, -1, px, col)

@@ -46,7 +46,7 @@ static func fai(m: Motore) -> Dictionary:
 	v.prov = []
 	for pk in S.prov:
 		var pr: Dictionary = S.prov[pk]
-		v.prov.append({"c": pk + ("s" if pr.svil else ""), "n": Motore.C[pk].n, "gov": m.nome(pr.gov) if pr.gov != "" else "", "term": pr.term})
+		v.prov.append({"k": pk, "c": pk + ("s" if pr.svil else ""), "n": Motore.C[pk].n, "gov": m.nome(pr.gov) if pr.gov != "" else "", "gov_f": int(S.sen[pr.gov].f) if pr.gov != "" and S.sen.has(pr.gov) else -1, "term": pr.term, "svil": pr.svil})
 	v.guerre = []
 	for c in S.ordine_guerre:
 		if not S.guerre.has(c):
@@ -61,6 +61,13 @@ static func fai(m: Motore) -> Dictionary:
 				leg += m.n_leg("g:" + k)
 				flo += m.n_flo("g:" + k)
 		v.guerre.append({"c": c, "n": Motore.C[c].n, "stato": g.stato, "terra": m.forza_terra(c), "mare": m.forza_mare(c), "app": m.appoggio(c), "vn": g.vn, "capi": g.capi, "cmd": cmd, "leg": leg, "flo": flo, "molt": m.molt(c)})
+	v.leggi_c = []
+	for k in S.leggi:
+		for cid in Motore.C:
+			if Motore.C[cid].t == "legge" and Motore.C[cid].k == k:
+				v.leggi_c.append(cid)
+				break
+	v.era = m.era()
 	v.mani = {}
 	for i in S.f.size():
 		var g: Dictionary = S.f[i]

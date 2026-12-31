@@ -169,6 +169,8 @@ func _prepara(q: String) -> void:
 	var H := _dim().y
 	var mx := W * .06
 	var w := W - mx * 2
+	var mx0 := mx
+	var w0 := w
 	var titoli := {"ia": "Gioca contro la IA", "solo": "Solitario e due giocatori", "tv": "Tavolo sulla TV", "online": "Partita online"}
 	UI.pannello(c, Rect2(mx - 20, 30, w + 40, H - 60), UI.foglio(12, 0, Color(UI.PERG, .95), UI.ORO, 4))
 	UI.metti(c, UI.titolo(titoli[q], 48), Rect2(mx, 50, w, 66))
@@ -182,6 +184,20 @@ func _prepara(q: String) -> void:
 				scelte.umani = nn
 				_prepara(modo), 24, int(scelte.get("umani", 1)) == n), Rect2(mx + (n - 1) * 260, y, 240, 70))
 		y += 100
+	elif q == "ia":
+		var wp := minf(w, 1180.0) if w > 1560 else w
+		y = _posti(c, mx, y, wp)
+		var ph := H - 150 - y
+		if ph > 160:
+			var cornice := UI.pannello(c, Rect2(mx, y, wp, ph), UI.foglio(8, 0, UI.NOTTE, UI.ORO, 3))
+			var ill := UI.quadro(UI.img("senato.webp"), Vector2(wp - 8, ph - 8), true)
+			ill.position = Vector2(4, 4)
+			cornice.add_child(ill)
+		if w > 1560:
+			# il resto in una colonna a destra
+			mx = mx + wp + 40
+			w = W * .94 - mx
+			y = 140.0
 	else:
 		UI.metti(c, UI.testo("Quante fazioni? (da 3 a 6, i posti liberi li prende la IA)", 26, UI.INCHIOSTRO), Rect2(mx, y, w, 40))
 		y += 50
@@ -191,7 +207,7 @@ func _prepara(q: String) -> void:
 				scelte.fazioni = nn
 				_prepara(modo), 30, int(scelte.fazioni) == n), Rect2(mx + (n - 3) * 120, y, 100, 76))
 		y += 110
-	if q in ["ia", "solo", "online"]:
+	if q in ["solo", "online"]:
 		UI.metti(c, UI.testo("Il nome della tua fazione", 26), Rect2(mx, y, w, 40))
 		var e := _campo("Il nome della tua fazione", scelte.nome, 18, 30)
 		e.text_changed.connect(func(t): scelte.nome = t)
@@ -200,15 +216,17 @@ func _prepara(q: String) -> void:
 	UI.metti(c, UI.testo("Scenario", 26), Rect2(mx, y, w, 40))
 	var SC := [["antica", "Repubblica Antica · 264 a.C."], ["mezzo", "Repubblica di Mezzo · 146 a.C."], ["tarda", "Repubblica Tarda · 88 a.C."],
 		["estesa", "Partita lunga: dall'Antica alla Tarda"], ["estesa_mezzo", "Partita lunga: dalla Mezzo alla Tarda"], ["alternativa", "Storia alternativa"]]
-	var bw: float = minf(460.0, (w - 40) / 3.0)
+	var ncol := 3 if w > 1000 else 1
+	var bw: float = minf(460.0, (w - 20 * (ncol - 1)) / ncol)
+	var bh2 := 66.0 if ncol == 3 else 50.0
 	for i in SC.size():
 		var sc: String = SC[i][0]
 		UI.metti(c, UI.bottone_chiaro(SC[i][1], func():
 			scelte.scenario = sc
-			_prepara(modo), 21, str(scelte.get("scenario", "antica")) == sc), Rect2(mx + (i % 3) * (bw + 20), y + 46 + (i / 3) * 78, bw, 66))
-	y += 210
+			_prepara(modo), 21 if ncol == 3 else 19, str(scelte.get("scenario", "antica")) == sc), Rect2(mx + (i % ncol) * (bw + 20), y + 46 + (i / ncol) * (bh2 + 10), bw, bh2))
+	y += 46 + ceilf(SC.size() / float(ncol)) * (bh2 + 10) + 16
 	if q != "solo":
-		UI.metti(c, UI.testo("Regole avanzate (Pontefice Massimo, avvocati, leggi votate, guerre provinciali e guarnigioni)", 24), Rect2(mx, y, w, 36))
+		UI.metti(c, UI.testo("Regole avanzate" + (" (Pontefice Massimo, avvocati, leggi votate, guerre provinciali e guarnigioni)" if w > 1000 else ""), 24), Rect2(mx, y, w, 36))
 		for i in 2:
 			var av: bool = i == 1
 			UI.metti(c, UI.bottone_chiaro("Sì" if av else "No", func():
@@ -221,12 +239,59 @@ func _prepara(q: String) -> void:
 		var rr: float = R[i][1]
 		UI.metti(c, UI.bottone_chiaro(R[i][0], func():
 			scelte.ritmo = rr
-			_prepara(modo), 24, absf(float(scelte.ritmo) - rr) < .01), Rect2(mx + i * 200, y + 46, 180, 66))
+			_prepara(modo), 24, absf(float(scelte.ritmo) - rr) < .01), Rect2(mx + i * minf(200, w / 3.0), y + 46, minf(180, w / 3.0 - 16), 66))
 	var by := H - 130
-	UI.metti(c, UI.bottone_chiaro("Indietro", _menu, 26), Rect2(mx, by, 220, 74))
+	UI.metti(c, UI.bottone_chiaro("Indietro", _menu, 26), Rect2(mx0, by, 220, 74))
 	var g := UI.bottone("Si comincia" if q in ["ia"] or (q == "solo" and int(scelte.get("umani", 1)) == 1) else "Apri la stanza", func(): _comincia(), 30)
-	UI.metti(c, g, Rect2(W - mx - 380, by, 380, 74))
+	UI.metti(c, g, Rect2(mx0 + w0 - 380, by, 380, 74))
 	g.grab_focus()
+## i posti al tavolo: per ognuno il nome e chi lo occupa (tu, la IA con la sua forza, nessuno)
+const TIPI_POSTO := [["umano", "Tu"], ["ia1", "IA facile"], ["ia2", "IA normale"], ["ia3", "IA forte"], ["no", "Nessuno"]]
+func _posti_default() -> Array:
+	var P := []
+	for i in 6:
+		P.append({"nome": scelte.get("nome", "Gens Mea") if i == 0 else NOMI_IA[i], "tipo": "umano" if i == 0 else ("ia3" if i < int(scelte.get("fazioni", 4)) else "no")})
+	return P
+func _posti(c: Control, mx: float, y: float, w: float) -> float:
+	if not scelte.has("posti") or not scelte.posti is Array or scelte.posti.size() != 6:
+		scelte.posti = _posti_default()
+	var P: Array = scelte.posti
+	var attivi := P.filter(func(p): return p.tipo != "no").size()
+	var umani := P.filter(func(p): return p.tipo == "umano").size()
+	var info := "I posti al tavolo: da 3 a 6 fazioni. Senza nessun «Tu» guardi una partita fra sole IA."
+	if attivi < 3:
+		info = "Servono almeno 3 fazioni al tavolo."
+	UI.metti(c, UI.testo(info, 24, UI.ROSSO if attivi < 3 else UI.INCHIOSTRO), Rect2(mx, y, w, 36))
+	y += 44
+	var rh := 58.0
+	var nw := minf(320.0, w * .26)
+	var bw := minf(150.0, (w - nw - 60) / 5.0 - 8)
+	for i in 6:
+		var p: Dictionary = P[i]
+		var ii: int = i
+		UI.pannello(c, Rect2(mx, y + 8, 14, rh - 16), UI.riquadro(UI.colore(i), UI.INCHIOSTRO, 1, 3, 0))
+		var e := _campo("Nome", str(p.nome), 18, 24)
+		e.editable = p.tipo != "no"
+		e.text_changed.connect(func(t):
+			P[ii].nome = t
+			if P[ii].tipo == "umano":
+				scelte.nome = t)
+		UI.metti(c, e, Rect2(mx + 26, y + 2, nw, rh - 6))
+		var x := mx + 40 + nw
+		for tp in TIPI_POSTO:
+			var tt: String = tp[0]
+			var b := UI.bottone_chiaro(tp[1], func():
+				if tt == "umano":
+					for j in 6:
+						if P[j].tipo == "umano":
+							P[j].tipo = "ia3"
+				P[ii].tipo = tt
+				_prepara(modo), 19, p.tipo == tt)
+			b.focus_mode = FOCUS_NONE
+			UI.metti(c, b, Rect2(x, y + 2, bw, rh - 6))
+			x += bw + 8
+		y += rh
+	return y + 18
 func _campo(ph: String, t: String, n: int, px: int) -> LineEdit:
 	var e := LineEdit.new()
 	e.text = t
@@ -244,6 +309,8 @@ func _salva_scelte() -> void:
 func _comincia() -> void:
 	if str(scelte.nome).strip_edges() == "":
 		scelte.nome = "Gens Mea"
+	if modo == "ia" and scelte.get("posti") is Array and scelte.posti.filter(func(p): return p.tipo != "no").size() < 3:
+		return
 	_salva_scelte()
 	posti = []
 	if modo == "ia" or (modo == "solo" and int(scelte.get("umani", 1)) == 1):
@@ -325,7 +392,19 @@ func _giocatori_stanza() -> Array:
 
 func _avvia_partita() -> void:
 	var gg := []
-	if modo in ["ia", "solo"] and posti.is_empty():
+	if modo == "ia" and posti.is_empty() and scelte.get("posti") is Array:
+		var N := NOMI_IA.duplicate()
+		for p in scelte.posti:
+			if p.tipo == "no":
+				continue
+			var nome: String = str(p.nome).strip_edges()
+			if nome == "":
+				nome = N.pop_front()
+			if p.tipo == "umano":
+				gg.append({"uid": "io", "nome": nome, "ia": false})
+			else:
+				gg.append({"uid": "", "nome": nome, "ia": true, "liv": int(str(p.tipo).substr(2))})
+	elif modo in ["ia", "solo"] and posti.is_empty():
 		gg.append({"uid": "io", "nome": scelte.nome, "ia": false})
 	else:
 		for p in _giocatori_stanza():
@@ -335,7 +414,7 @@ func _avvia_partita() -> void:
 		for i in range(umani, 5):
 			gg.append({"uid": "", "nome": "", "ia": true})
 		_assegna_neutrali(gg)
-	else:
+	elif modo != "ia" or not scelte.get("posti") is Array:
 		var n: int = maxi(int(scelte.fazioni), gg.size())
 		var N := NOMI_IA.duplicate()
 		N.shuffle()
@@ -492,7 +571,22 @@ func _vai(q: String) -> void:
 		"nuova":
 			m = null
 			_menu()
+		"log": _scarica_log()
 		_: _apri(q)
+## il registro completo della partita (cronaca e decisioni), per allenare la IA
+func _scarica_log() -> void:
+	if m == null:
+		return
+	var testo: String = m.esporta_log()
+	var nome := "repubblica_di_roma_%s.json" % Time.get_datetime_string_from_system().replace(":", "-")
+	if OS.has_feature("web"):
+		JavaScriptBridge.download_buffer(testo.to_utf8_buffer(), nome, "application/json")
+	else:
+		var f := FileAccess.open("user://" + nome, FileAccess.WRITE)
+		if f:
+			f.store_string(testo)
+			f.close()
+		OS.shell_open(ProjectSettings.globalize_path("user://"))
 func _process(dt: float) -> void:
 	if m == null or schermata != "gioco":
 		return
@@ -728,7 +822,14 @@ func _lente(cid: String, info: String) -> void:
 	var H := _dim().y
 	var cw := minf(W * .48, 900.0)
 	var ch := cw * 501.0 / 700.0
-	var im := UI.Carta.new(cid)
+	var im: Control = UI.Carta.new(cid)
+	for s in v.get("sen", []):
+		if s.carta == cid:
+			var capo := false
+			if int(s.f) >= 0 and int(s.f) < v.f.size():
+				capo = v.f[int(s.f)].capo == s.k
+			im = UI.Senatore.new(s, capo)
+			break
 	UI.metti(c, im, Rect2(W * .04, (H - ch) / 2, cw, ch))
 	im.mouse_filter = MOUSE_FILTER_IGNORE
 	var tw := W - cw - W * .12

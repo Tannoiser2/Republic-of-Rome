@@ -26,7 +26,7 @@ func _init() -> void:
 	main._avvia_partita()
 	var fatte := {}
 	var t0 := Time.get_ticks_msec()
-	while Time.get_ticks_msec() - t0 < 60000 and fatte.size() < 9:
+	while Time.get_ticks_msec() - t0 < 60000 and fatte.size() < 10:
 		await process_frame
 		var p: Variant = main.mia.get("pend")
 		if p is Dictionary:
@@ -35,6 +35,22 @@ func _init() -> void:
 				fatte[q] = true
 				await _attesa(8)
 				await _foto("dec_" + q)
+			if q in ["affari", "voto", "consoli", "persuadi"] and not fatte.has("quadri"):
+				fatte["quadri"] = true
+				for qq in ["guerre", "province", "foro"]:
+					main.tav.quadro = qq
+					main.tav.modo_sen = "carte"
+					main.tav.ridisegna()
+					await _attesa(6)
+					print("quadro ", main.tav.quadro_attivo(), " ", main.tav.get_child_count())
+					await _foto("quadro_" + qq)
+				main.tav.quadro = "senato"
+				main.tav.modo_sen = "tutte"
+				main.tav.ridisegna()
+				await _attesa(6)
+				await _foto("quadro_tutte")
+				main.tav.modo_sen = "carte"
+
 			main._consiglia(false)
 			var r: Variant = IA.rispondi(main.m, int(main.mia.i), p)
 			main.m.rispondi(int(main.mia.i), int(p.nd), r)

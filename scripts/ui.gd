@@ -232,16 +232,35 @@ class Senatore extends Control:
 		for k in BOX:
 			var b: Rect2 = BOX[k]
 			var br := Rect2(o + Vector2(b.position.x * W, b.position.y * H), Vector2(b.size.x * W, b.size.y * H))
-			var sb := UI.riquadro(Color(.98, .95, .86, .97), Color(.45, .3, .15), maxi(1, int(H / 160)), int(H / 40), 0)
+			var sb := UI.riquadro(Color(.30, .22, .16, .97), Color(.85, .68, .35), maxi(1, int(H / 150)), int(H / 40), 0)
 			draw_style_box(sb, br)
 			var val: int = vals[k]
-			var col: Color = UI.ROSSO if k == "inf" else (Color(.65, .1, .08) if val < 0 else UI.INCHIOSTRO)
+			var col: Color = Color(1, .86, .5) if k == "inf" else (Color(1, .55, .45) if val < 0 else Color(1, .97, .9))
 			if k == "cav" and val == 0:
-				col = Color(UI.GRIGIO, .55)
+				col = Color(1, 1, 1, .35)
 			var px := int(br.size.y * .78)
 			var ts := str(val)
 			var tw := ft.get_string_size(ts, HORIZONTAL_ALIGNMENT_LEFT, -1, px)
 			draw_string(ft, Vector2(br.position.x + (br.size.x - tw.x) / 2, br.position.y + br.size.y * .5 + px * .36), ts, HORIZONTAL_ALIGNMENT_LEFT, -1, px, col)
+		# MIL, ORA, LEA su nastri a freccia, sopra i valori stampati
+		var ys := [.248, .36, .472]
+		var etich := ["MIL", "ORA", "LEA"]
+		var cv := [int(s.get("mil", 0)), int(s.get("ora", 0)), int(s.get("lea", 0))]
+		for i in 3:
+			var cy: float = o.y + float(ys[i]) * H
+			var hh := H * .108
+			var x0 := o.x + W * .64
+			var x1 := o.x + W * .975
+			var d := hh * .45
+			var pts := PackedVector2Array([Vector2(x0, cy - hh / 2), Vector2(x1 - d, cy - hh / 2), Vector2(x1, cy), Vector2(x1 - d, cy + hh / 2), Vector2(x0, cy + hh / 2), Vector2(x0 + d, cy)])
+			draw_colored_polygon(pts, Color(.34, .18, .42, .95))
+			draw_polyline(pts + PackedVector2Array([pts[0]]), Color(.85, .7, .95, .7), maxf(1, H / 300))
+			var lp := int(hh * .5)
+			draw_string(ft, Vector2(x0 + d + W * .01, cy + lp * .36), etich[i], HORIZONTAL_ALIGNMENT_LEFT, -1, lp, Color(1, 1, 1, .85))
+			var vp := int(hh * .9)
+			var vs := str(cv[i])
+			var vw := ft.get_string_size(vs, HORIZONTAL_ALIGNMENT_LEFT, -1, vp).x
+			draw_string(ft, Vector2(x1 - d - vw - W * .012, cy + vp * .36), vs, HORIZONTAL_ALIGNMENT_LEFT, -1, vp, Color.WHITE)
 		# talenti: moneta in alto a sinistra
 		var cr := H * .085
 		var cc := o + Vector2(W * .075, H * .1)

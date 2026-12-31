@@ -18,7 +18,9 @@ var sel := []
 var numero := 0
 var tesoro := {}
 var fsel := -1                  # scheda di fazione scelta (-1: segue chi gioca)
-var modo_sen := "carte"         # "carte" o "tabella"
+var modo_sen := "carte"         # "carte", "tabella" o "tutte"
+var quadro := ""               # quadro scelto a mano ("" = quello della fase)
+var _fase_vista := ""
 var _nd := -1
 var _pag := 0
 var _batt_vista := -1
@@ -49,6 +51,9 @@ func mostra(vv: Dictionary, m: Dictionary) -> void:
 	v = vv
 	mia = m
 	io = int(mia.get("i", -1))
+	if str(v.get("fase", "")) != _fase_vista:
+		_fase_vista = str(v.get("fase", ""))
+		quadro = ""
 	var p: Variant = mia.get("pend")
 	var n: int = int(p.nd) if p is Dictionary else -1
 	if n != _nd:
@@ -57,6 +62,9 @@ func mostra(vv: Dictionary, m: Dictionary) -> void:
 		_pag = 0
 		consiglio = -1
 		if p is Dictionary:
+			var qq := str(p.get("q", ""))
+			if qq in Q_GUERRE or qq in Q_PROV:
+				quadro = ""
 			numero = int(p.get("min", 0))
 			if p.k == "numero" and p.has("proposto"):
 				numero = int(p.proposto)
@@ -98,14 +106,282 @@ func ridisegna() -> void:
 	elif p is Dictionary and p.k == "tesoro":
 		rw = clampf(W * .42, 480, 860)
 	var lw := W - rw - 24
-	var tab_h := floorf((H - bh - 24) * .54)
-	_tabellone(Rect2(8, bh + 8, lw, tab_h))
-	_tribuna(Rect2(8, bh + 16 + tab_h, lw, H - bh - 24 - tab_h))
+	var th := 48.0
+	_linguette(Rect2(8, bh + 6, lw, th))
+	var c := Rect2(8, bh + 6 + th, lw, H - bh - 14 - th)
+	match quadro_attivo():
+		"guerre": _q_guerre(c)
+		"province": _q_province(c)
+		"foro": _q_foro(c)
+		_: _q_senato(c)
 	_destra(Rect2(W - rw - 8, bh + 8, rw, H - bh - 16), p)
 	if Time.get_ticks_msec() < _batt_fino:
 		_battaglia()
 	if v.fine:
 		_finale()
+
+# ---------------------------------------------------------------- i quadri: uno per fase
+const QUADRI := [["senato", "Senato e fazioni"], ["guerre", "Guerre"], ["province", "Mappa e province"], ["foro", "Foro e Curia"]]
+const QUADRO_FASE := {"mortalita": "senato", "rendite": "senato", "foro": "foro", "popolazione": "guerre", "senato": "senato", "combattimento": "guerre", "rivoluzione": "senato"}
+const Q_GUERRE := ["invia_leg", "invia_flo", "comandante", "gabinia", "rinforzi", "dittatore", "magister", "guerra", "attacca"]
+const Q_PROV := ["governatore", "guarnigione", "guarn_leg", "prov_eserciti", "rich_guarn"]
+func quadro_attivo() -> String:
+	if quadro != "":
+		return quadro
+	var p: Variant = mia.get("pend")
+	if p is Dictionary:
+		var qq := str(p.get("q", ""))
+		if qq in Q_GUERRE:
+			return "guerre"
+		if qq in Q_PROV:
+			return "province"
+	return QUADRO_FASE.get(str(v.fase), "senato")
+func _linguette(r: Rect2) -> void:
+	var att := quadro_attivo()
+	var tw := minf(300.0, r.size.x / QUADRI.size())
+	for i in QUADRI.size():
+		var k: String = QUADRI[i][0]
+		var on := k == att
+		var b := Button.new()
+		b.focus_mode = FOCUS_NONE
+		var st := UI.riquadro(UI.ROSSO if on else Color(.25, .15, .08, .9), UI.ORO2 if on else Color(UI.ORO, .5), 2, 0, 0)
+		st.corner_radius_top_left = 12
+		st.corner_radius_top_right = 12
+		var sh := UI.riquadro(Color(.4, .22, .1), UI.ORO2, 2, 0, 0)
+		sh.corner_radius_top_left = 12
+		sh.corner_radius_top_right = 12
+		for s in ["normal", "pressed", "focus"]:
+			b.add_theme_stylebox_override(s, st)
+		b.add_theme_stylebox_override("hover", sh if not on else st)
+		b.pressed.connect(func():
+			quadro = k
+			ridisegna())
+		UI.metti(self, b, Rect2(r.position.x + i * tw, r.position.y + (0 if on else 5), tw - 6, r.size.y - (0 if on else 5)))
+		var l := UI.testo(QUADRI[i][1].to_upper(), 18 if on else 16, UI.ORO2 if on else Color(UI.PERG, .8), UI.font_titoli)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		UI.metti(b, l, Rect2(6, 0, tw - 18, r.size.y - (0 if on else 5)))
+	# a destra delle linguette: mazzo ed era
+	var info := UI.testo("Mazzo %d carte · %s" % [v.mazzo, ERE.get(str(v.get("era", "er")), "")], 16, Color(UI.PERG, .8), UI.font_corsivo)
+	info.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	UI.metti(self, info, Rect2(r.position.x + tw * QUADRI.size(), r.position.y, r.size.x - tw * QUADRI.size() - 6, r.size.y))
+
+## un nastro con un titolo, sopra le scritte del tabellone originale
+func _nastro(q: Control, centro: Vector2, testo: String, px: int) -> void:
+	var w := UI.font_titoli.get_string_size(testo, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x + px * 2
+	var h := px * 1.7
+	var p := UI.pannello(q, Rect2(centro - Vector2(w, h) / 2, Vector2(w, h)), UI.riquadro(Color(.35, .08, .05, .93), UI.ORO2, 2, 4, 0))
+	var l := UI.testo(testo, px, UI.ORO2, UI.font_titoli)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UI.metti(p, l, Rect2(0, 0, w, h))
+
+func _carta_guerra(q: Control, rr: Rect2, g: Dictionary) -> void:
+	var colori := {"attiva": UI.ROSSO2, "nonpers": Color(.85, .35, .1), "imminente": Color(.7, .55, .15), "inattiva": Color(.4, .35, .3)}
+	var nomi := {"attiva": "ATTIVA", "nonpers": "NON COMBATTUTA", "imminente": "IMMINENTE", "inattiva": "INATTIVA"}
+	var c := UI.Carta.new(g.c)
+	c.acceso = g.stato in ["attiva", "nonpers"]
+	c.tocca.connect(func(): lente.emit(g.c, _descr_guerra(g)))
+	UI.metti(q, c, rr)
+	var fs := int(clampf(rr.size.y / 10.0, 11, 18))
+	var bh2 := fs + 8.0
+	var forza := "%s · terra %d" % [nomi[g.stato], g.terra] + (" · mare %d" % g.mare if int(g.mare) > 0 else "")
+	var fb := UI.pannello(q, Rect2(rr.position.x, rr.end.y - bh2, rr.size.x, bh2), UI.riquadro(Color(colori[g.stato].darkened(.35), .92), Color(0, 0, 0, 0), 0, 0, 0))
+	var fl := UI.testo(forza, fs, Color(1, .92, .65), UI.font_titoli)
+	fl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UI.metti(fb, fl, Rect2(2, 0, rr.size.x - 4, bh2))
+	if not g.cmd.is_empty():
+		var cb := UI.pannello(q, Rect2(rr.position.x, rr.end.y - 2 * bh2, rr.size.x, bh2), UI.riquadro(Color(.1, .12, .2, .88), Color(0, 0, 0, 0), 0, 0, 0))
+		var cl := UI.testo("%s · %d leg. %d fl." % [", ".join(g.cmd), g.leg, g.flo], fs - 1, Color(1, .92, .65), UI.font_grasso)
+		cl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		UI.metti(cb, cl, Rect2(2, 0, rr.size.x - 4, bh2))
+
+## le carte di un gruppo dentro una casella: una per casella, oppure a ventaglio se sono di più
+func _in_caselle(q: Control, celle: Array, L: Array) -> void:
+	if L.is_empty() or celle.is_empty():
+		return
+	var n := L.size()
+	var k := celle.size()
+	var per := ceili(float(n) / k)
+	var i := 0
+	for ci in k:
+		var quante := mini(per, n - i)
+		if quante <= 0:
+			break
+		var cella: Rect2 = celle[ci]
+		var cw := minf(cella.size.x, cella.size.y * 700.0 / 501.0)
+		if quante > 1:
+			cw *= .82
+		var ch := cw * 501.0 / 700.0
+		var passo := Vector2((cella.size.x - cw) / maxf(1, quante - 1), (cella.size.y - ch) / maxf(1, quante - 1))
+		for j in quante:
+			var pos := cella.position + (passo * j if quante > 1 else (cella.size - Vector2(cw, ch)) / 2)
+			L[i].call(Rect2(pos, Vector2(cw, ch)))
+			i += 1
+
+func _q_guerre(r: Rect2) -> void:
+	var q := UI.pannello(self, r, UI.foglio(6, 0, Color(.93, .86, .70), Color(.55, .38, .16), 4))
+	var fondo := UI.quadro(UI.img("pergamena.webp"), r.size - Vector2(8, 8), true)
+	fondo.position = Vector2(4, 4)
+	fondo.modulate = Color(1, 1, 1, .55)
+	q.add_child(fondo)
+	var w := r.size.x - 16
+	var h := r.size.y - 16
+	var cw := clampf(w * .25, 260, 420)
+	var lw := w - cw - 12
+	var per_stato := {"attiva": [], "nonpers": [], "imminente": [], "inattiva": []}
+	for g in v.guerre:
+		per_stato[g.stato].append(g)
+	# guerre attive: il grande riquadro della battaglia
+	var bh := h * .33
+	var ba := Rect2(8, 8, lw, bh)
+	var cornice := UI.pannello(q, ba.grow(3), UI.riquadro(Color(.2, .12, .06), Color(.75, .55, .22), 3, 4, 0))
+	var bimg := UI.quadro(UI.img("tav_attive.webp"), ba.size, true)
+	bimg.position = ba.position
+	q.add_child(bimg)
+	var att: Array = per_stato.attiva
+	if not att.is_empty():
+		var ch := bh - 44
+		var cwid := minf(ch * 700.0 / 501.0, (lw - 20) / att.size() - 10)
+		ch = cwid * 501.0 / 700.0
+		var x0 := ba.position.x + (lw - att.size() * (cwid + 10) + 10) / 2
+		for i in att.size():
+			_carta_guerra(q, Rect2(x0 + i * (cwid + 10), ba.position.y + 38 + (bh - 44 - ch) / 2, cwid, ch), att[i])
+	else:
+		var l := UI.titolo("Nessuna guerra attiva", 26, Color(1, .92, .7))
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.add_theme_color_override("font_outline_color", Color(.1, .05, .02))
+		l.add_theme_constant_override("outline_size", 8)
+		UI.metti(q, l, Rect2(ba.position.x, ba.position.y + bh * .45, lw, 40))
+	_nastro(q, ba.position + Vector2(lw / 2, 20), "GUERRE ATTIVE", 20)
+	# le nove caselle: non combattute, mazzo / imminenti / scarti, inattive
+	var top := 8 + bh + 14
+	var ah := h - top + 8
+	var sw := minf(lw, ah * 958.0 / 718.0)
+	var shh := sw * 718.0 / 958.0
+	var sr := Rect2(8 + (lw - sw) / 2, top, sw, shh)
+	UI.pannello(q, sr.grow(3), UI.riquadro(Color(.2, .12, .06), Color(.75, .55, .22), 3, 4, 0))
+	var simg := UI.quadro(UI.img("tav_slot.webp"), sr.size)
+	simg.stretch_mode = TextureRect.STRETCH_SCALE
+	simg.position = sr.position
+	q.add_child(simg)
+	var cols := [[0.0, .324], [.338, .662], [.678, 1.0]]
+	var rows := [[0.0, .326], [.345, .663], [.682, 1.0]]
+	var nastro_h := clampf(sw / 60, 12, 17) * 1.7 + 6
+	var cella := func(cc: int, rr: int) -> Rect2:
+		var c0 := Rect2(sr.position + Vector2(cols[cc][0] * sw, rows[rr][0] * shh), Vector2((cols[cc][1] - cols[cc][0]) * sw, (rows[rr][1] - rows[rr][0]) * shh)).grow(-4)
+		if cc == 1:
+			# sotto il nastro col titolo
+			c0.position.y += nastro_h
+			c0.size.y -= nastro_h
+		return c0
+	var fz := func(L: Array) -> Array:
+		var out := []
+		for g in L:
+			var gg: Dictionary = g
+			out.append(func(rr: Rect2): _carta_guerra(q, rr, gg))
+		return out
+	_in_caselle(q, [cella.call(0, 0), cella.call(1, 0), cella.call(2, 0)], fz.call(per_stato.nonpers))
+	_in_caselle(q, [cella.call(1, 1)], fz.call(per_stato.imminente))
+	_in_caselle(q, [cella.call(0, 2), cella.call(1, 2), cella.call(2, 2)], fz.call(per_stato.inattiva))
+	# mazzo e scarti
+	for e in [[0, "MAZZO", int(v.mazzo)], [2, "SCARTI", int(v.get("scarti", 0))]]:
+		var cr: Rect2 = cella.call(e[0], 1)
+		var dw := minf(cr.size.x * .62, cr.size.y * .8 * 700.0 / 501.0)
+		var dh := dw * 501.0 / 700.0
+		if e[2] > 0:
+			for j in mini(3, e[2]):
+				var d := UI.quadro(UI.img("dorso.webp"), Vector2(dw, dh))
+				d.stretch_mode = TextureRect.STRETCH_SCALE
+				d.position = cr.position + Vector2((cr.size.x - dw) / 2 + j * 3, (cr.size.y - dh) / 2 + 8 - j * 3)
+				q.add_child(d)
+		var nl := UI.titolo(str(e[2]), int(clampf(dh * .35, 18, 40)), Color(1, .92, .7))
+		nl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		nl.add_theme_color_override("font_outline_color", Color(.1, .05, .02))
+		nl.add_theme_constant_override("outline_size", 8)
+		UI.metti(q, nl, Rect2(cr.position.x, cr.position.y + cr.size.y / 2 - 10, cr.size.x, 40))
+		_nastro(q, Vector2(cr.position.x + cr.size.x / 2, cr.position.y + 16), e[1], int(clampf(sw / 60, 12, 17)))
+	var px := int(clampf(sw / 60, 12, 17))
+	_nastro(q, Vector2(sr.position.x + sw / 2, sr.position.y + 16), "GUERRE NON COMBATTUTE", px)
+	_nastro(q, Vector2(sr.position.x + sw / 2, sr.position.y + rows[1][0] * shh + 16), "GUERRE IMMINENTI", px)
+	_nastro(q, Vector2(sr.position.x + sw / 2, sr.position.y + rows[2][0] * shh + 16), "GUERRE INATTIVE", px)
+	# a destra: le forze di Roma e la Curia
+	var cx := 8 + lw + 12
+	var fr := Rect2(cx, 8, cw, h * .26)
+	var fc := _sezione(q, fr, "Forze di Roma")
+	var ih := minf((fc.size.y - 22) / 3.0 - 4, fc.size.x * .2)
+	var righe := [["legione.webp", "%d legioni" % v.leg_roma], ["veterana.webp", "%d legioni veterane" % v.vet_roma], ["flotta.webp", "%d flotte" % v.flo_roma]]
+	for i in righe.size():
+		var e: Array = righe[i]
+		var yy := fc.position.y + i * (ih + 4)
+		var xx := fc.position.x
+		var im := UI.quadro(UI.img(e[0]), Vector2(ih, ih))
+		im.position = Vector2(xx, yy)
+		q.add_child(im)
+		UI.metti(q, UI.testo(e[1], int(clampf(ih * .5, 14, 24)), UI.INCHIOSTRO, UI.font_grasso), Rect2(xx + ih + 8, yy, fc.size.x - ih - 10, ih))
+	var info := "Esistono %d legioni e %d flotte · arruolare costa %d" % [v.leg, v.flo, v.costo]
+	UI.metti(q, UI.testo(info, 14, UI.GRIGIO, UI.font_corsivo), Rect2(fc.position.x, fc.end.y - 18, fc.size.x, 18))
+	var cy := fr.end.y + 10
+	var restante := h - cy + 8
+	var sez := [["tav_elefante.webp", "Capi nemici", v.capi_curia, "Senza la loro guerra: a fine Foro muoiono con 5 o 6."],
+		["tav_italia.webp", "Senatori in Curia", v.get("curia_sen", []), "Tornano nel Foro con 5 o 6 a fine Foro."],
+		["tav_nave.webp", "Concessioni distrutte", v.get("curia_conc", []), "Tornano nel Foro con 5 o 6 a fine Foro."]]
+	var hs := restante / 3.0
+	for i in 3:
+		var e: Array = sez[i]
+		var rc := Rect2(cx, cy + i * hs, cw, hs - 8)
+		var c := _sezione(q, rc, e[1])
+		var iw := minf(c.size.y * .6, c.size.x * .22)
+		var ic := UI.quadro(UI.img(e[0]), Vector2(iw, c.size.y))
+		ic.position = c.position
+		q.add_child(ic)
+		var voci := []
+		for cid in e[2]:
+			voci.append({"cid": cid, "info": e[3]})
+		_fila(q, Rect2(c.position.x + iw + 6, c.position.y, c.size.x - iw - 6, c.size.y), voci, e[3])
+
+func _q_province(r: Rect2) -> void:
+	var q := UI.pannello(self, r, UI.foglio(6, 0, Color(.93, .86, .70), Color(.55, .38, .16), 4))
+	var w := r.size.x - 16
+	var h := r.size.y - 16
+	var mh := minf(h * .62, w * 670.0 / 1254.0)
+	var mw := mh * 1254.0 / 670.0
+	_mappa(q, Rect2(8 + (w - mw) / 2, 8, mw, mh))
+	var c := _sezione(q, Rect2(8, mh + 20, w, h - mh - 12), "Province di Roma", "%d province" % v.prov.size())
+	var voci := []
+	for p in v.prov:
+		voci.append({"cid": p.c, "info": "[b]%s[/b]%s\n%s" % [p.n, " (sviluppata)" if p.svil else "", ("Governatore: %s, ancora %d anni di mandato." % [p.gov, p.term]) if p.gov != "" else "Senza governatore: il Senato deve eleggerlo."], "sotto": (p.gov + " · %d ann%s" % [p.term, "o" if int(p.term) == 1 else "i"]) if p.gov != "" else "senza governatore", "col": int(p.gov_f)})
+	_fila(q, c, voci, "Roma non ha ancora province")
+
+func _q_foro(r: Rect2) -> void:
+	var q := UI.pannello(self, r, UI.foglio(6, 0, Color(.93, .86, .70), Color(.55, .38, .16), 4))
+	var fondo := UI.quadro(UI.img("pergamena.webp"), r.size - Vector2(8, 8), true)
+	fondo.position = Vector2(4, 4)
+	fondo.modulate = Color(1, 1, 1, .5)
+	q.add_child(fondo)
+	var w := r.size.x - 16
+	var h := r.size.y - 16
+	var sen := []
+	for s in v.foro_sen:
+		sen.append({"cid": s.carta, "sen": s, "info": "[b]%s[/b] è nel Foro, senza fazione.\nInfluenza %d · Oratoria %d · Lealtà %d · Talenti %d\nSi può convincere con una persuasione." % [s.n, s.inf, s.ora, s.lea, s.tes]})
+	var conc := []
+	for cc in v.foro_conc:
+		conc.append({"cid": cc, "info": "Concessione nel Foro: il Senato può assegnarla a un senatore."})
+	var info := ""
+	if int(v.siccita) > 0: info = "Siccità %d" % v.siccita
+	_fila(q, _sezione(q, Rect2(8, 8, w * .62 - 6, h * .5 - 6), "Senatori nel Foro", info), sen, "Nessun senatore senza fazione nel Foro")
+	_fila(q, _sezione(q, Rect2(8 + w * .62 + 6, 8, w * .38 - 6, h * .5 - 6), "Concessioni nel Foro"), conc, "Nessuna concessione da assegnare")
+	var chips := []
+	if int(v.carenza) > 0: chips.append("Arruolare costa %d" % v.costo)
+	if v.noreclute: chips.append("Niente reclutamento")
+	if not v.agrarie.is_empty(): chips.append("Leggi agrarie " + ", ".join(v.agrarie.map(func(a): return ["I", "II", "III"][int(a) - 1])))
+	if v.era_finita: chips.append("FINE DELL'ERA")
+	var leggi := []
+	for cc in v.get("leggi_c", []):
+		leggi.append({"cid": cc, "info": ""})
+	_fila(q, _sezione(q, Rect2(8, 8 + h * .5 + 6, w * .5 - 6, h * .5 - 6), "Leggi in vigore", " · ".join(chips)), leggi, "Nessuna legge speciale in vigore")
+	var ev := []
+	for cc in v.get("eventi_c", []):
+		ev.append({"cid": cc, "info": ""})
+	_fila(q, _sezione(q, Rect2(8 + w * .5 + 6, 8 + h * .5 + 6, w * .5 - 6, h * .5 - 6), "Eventi in corso"), ev, "Nessun evento in corso")
 
 # ---------------------------------------------------------------- barra in alto
 func _barra(r: Rect2) -> void:
@@ -119,13 +395,31 @@ func _barra(r: Rect2) -> void:
 	var bw := 112.0
 	var bx := r.size.x - 3 * (bw + 8) - 4
 	var x := 330.0
-	var fw := (bx - x - 12) / 7.0
+	# erario, disordini, legioni e flotte sempre in vista
+	var stw := 400.0
+	var sx := bx - stw - 6
+	var ic := UI.quadro(UI.img("talento.png"), Vector2(40, 40))
+	ic.position = Vector2(sx, 10)
+	add_child(ic)
+	UI.metti(self, UI.titolo(str(v.tesoro), 26, UI.ORO2 if v.tesoro >= 60 else Color(1, .45, .35)), Rect2(sx + 44, 0, 76, r.size.y))
+	UI.metti(self, UI.testo("DISORDINI", 12, Color(UI.PERG, .7), UI.font_titoli), Rect2(sx + 122, 6, 90, 18))
+	UI.metti(self, UI.titolo(str(v.disordini), 24, UI.PERG if int(v.disordini) < 5 else Color(1, .45, .35)), Rect2(sx + 122, 22, 90, 34))
+	var lx := sx + 214
+	for e in [["legione.webp", v.leg_roma], ["flotta.webp", v.flo_roma]]:
+		var im := UI.quadro(UI.img(e[0]), Vector2(36, 36))
+		im.position = Vector2(lx, 12)
+		add_child(im)
+		UI.metti(self, UI.titolo(str(e[1]), 22, UI.PERG), Rect2(lx + 40, 0, 50, r.size.y))
+		lx += 94
+	var fw := (sx - x - 12) / 7.0
 	for i in 7:
 		var att: bool = v.fase == CHIAVI_FASI[i]
 		var passata: bool = CHIAVI_FASI.find(str(v.fase)) > i
 		var q := UI.pannello(self, Rect2(x + 2, 9, fw - 4, 40), UI.riquadro(UI.ROSSO if att else Color(1, 1, 1, .05), UI.ORO2 if att else Color(UI.ORO, .35), 2, 20, 0))
 		var col: Color = UI.ORO2 if att else (Color(UI.PERG, .45) if passata else Color(UI.PERG, .8))
-		var px := int(clampf(fw * .13, 12, 18))
+		var px := 18
+		while px > 11 and UI.font_titoli.get_string_size(NOMI_FASI[i], HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > fw - 16:
+			px -= 1
 		var nome: String = NOMI_FASI[i]
 		if UI.font_titoli.get_string_size(NUM_FASI[i] + "  " + nome, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x < fw - 16:
 			nome = NUM_FASI[i] + "  " + nome
@@ -139,44 +433,12 @@ func _barra(r: Rect2) -> void:
 		UI.metti(self, bt, Rect2(bx, 8, bw, 44))
 		bx += bw + 8
 
-# ---------------------------------------------------------------- il tabellone
-func _tabellone(r: Rect2) -> void:
-	var q := UI.pannello(self, r, UI.foglio(10, 0, Color(.93, .86, .70), Color(.55, .38, .16), 4))
-	var fondo := UI.quadro(UI.img("pergamena.webp"), r.size - Vector2(8, 8), true)
-	fondo.position = Vector2(4, 4)
-	fondo.modulate = Color(1, 1, 1, .5)
-	q.add_child(fondo)
-	var colw := clampf(r.size.x * .28, 230, 380)
-	var aw := r.size.x - colw - 18
-	var ah := r.size.y - 12
-	var mw := minf(aw, ah * 1254.0 / 670.0)
-	var mh := mw * 670.0 / 1254.0
-	var mappa := Rect2(6, 6, mw, mh)
-	var resto_h := ah - mh
-	var cx := mw + 12
-	var cw := r.size.x - cx - 6
-	if resto_h >= 90:
-		# striscia sotto la mappa: erario e leggi; a destra Foro e Curia
-		_erario(q, Rect2(6, mh + 12, mw * .48, resto_h - 6))
-		_leggi(q, Rect2(6 + mw * .48 + 8, mh + 12, mw * .52 - 8, resto_h - 6))
-		var hh := r.size.y - 12
-		_foro(q, Rect2(cx, 6, cw, hh * .55 - 4))
-		_curia(q, Rect2(cx, 6 + hh * .55 + 4, cw, hh * .45 - 4))
-	else:
-		var hh := r.size.y - 12
-		var he := clampf(hh * .25, 96, 150)
-		_erario(q, Rect2(cx, 6, cw, he))
-		var rest := hh - he - 8
-		_foro(q, Rect2(cx, 6 + he + 8, cw, rest * .42 - 6))
-		_curia(q, Rect2(cx, 6 + he + 8 + rest * .42, cw, rest * .30 - 6))
-		_leggi(q, Rect2(cx, 6 + he + 8 + rest * .72, cw, rest * .28))
-	_mappa(q, mappa)
-
+# ---------------------------------------------------------------- pezzi comuni
 func _sezione(q: Control, r: Rect2, titolo: String, info := "") -> Rect2:
 	var p := UI.pannello(q, r, UI.riquadro(Color(.98, .94, .84, .88), Color(.62, .45, .2), 2, 6, 0))
 	var th := clampf(r.size.y * .2, 20, 28)
 	var tl := UI.testo(titolo.to_upper(), int(th * .7), UI.ROSSO, UI.font_titoli)
-	UI.metti(p, tl, Rect2(8, 1, r.size.x * .6, th))
+	UI.metti(p, tl, Rect2(8, 1, r.size.x * (.6 if info != "" else .95), th))
 	if info != "":
 		var il := UI.testo(info, int(th * .56), UI.GRIGIO, UI.font_corsivo)
 		il.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -187,15 +449,16 @@ func _sezione(q: Control, r: Rect2, titolo: String, info := "") -> Rect2:
 ## una fila di carte che riempie il riquadro (una o due righe)
 func _fila(q: Control, r: Rect2, voci: Array, vuoto: String) -> void:
 	if voci.is_empty():
-		UI.metti(q, UI.testo(vuoto, int(clampf(r.size.y * .16, 13, 17)), UI.GRIGIO, UI.font_corsivo), Rect2(r.position.x + 4, r.position.y, r.size.x - 8, minf(r.size.y, 30)))
+		UI.metti(q, UI.testo(vuoto, int(clampf(r.size.y * .12, 13, 17)), UI.GRIGIO, UI.font_corsivo), Rect2(r.position.x + 4, r.position.y, r.size.x - 8, minf(r.size.y, 30)))
 		return
+	var cap := 22.0 if voci.any(func(e): return e.has("sotto")) else 0.0
 	var n := voci.size()
 	var best := 0.0
 	var righe := 1
-	for rr in [1, 2, 3]:
+	for rr in [1, 2, 3, 4]:
 		var per: int = ceili(float(n) / rr)
-		var c_h: float = (r.size.y - (rr - 1) * 6) / rr
-		var c_w: float = (r.size.x - (per - 1) * 6) / per
+		var c_h: float = (r.size.y - (rr - 1) * 8 - rr * cap) / rr
+		var c_w: float = (r.size.x - (per - 1) * 8) / per
 		var hh: float = minf(c_h, c_w * 501.0 / 700.0)
 		if hh > best:
 			best = hh
@@ -203,9 +466,10 @@ func _fila(q: Control, r: Rect2, voci: Array, vuoto: String) -> void:
 	var ch := best
 	var cw := ch * 700.0 / 501.0
 	var per_r: int = ceili(float(n) / righe)
+	var x0 := r.position.x + maxf(0, (r.size.x - per_r * (cw + 8) + 8) / 2)
 	for i in n:
-		var x := r.position.x + (i % per_r) * (cw + 6)
-		var y := r.position.y + (i / per_r) * (ch + 6)
+		var x := x0 + (i % per_r) * (cw + 8)
+		var y := r.position.y + (i / per_r) * (ch + cap + 8)
 		var e: Dictionary = voci[i]
 		var c: Control
 		if e.has("sen"):
@@ -216,77 +480,12 @@ func _fila(q: Control, r: Rect2, voci: Array, vuoto: String) -> void:
 		var info: String = str(e.get("info", ""))
 		c.tocca.connect(func(): lente.emit(cid, info))
 		UI.metti(q, c, Rect2(x, y, cw, ch))
-
-func _erario(q: Control, r: Rect2) -> void:
-	var c := _sezione(q, r, "Erario di Roma", "Mazzo %d · %s" % [v.mazzo, ERE.get(str(v.get("era", "er")), "")])
-	var h := c.size.y
-	var mon := UI.quadro(UI.img("talento.png"), Vector2(h * .62, h * .62))
-	mon.position = c.position + Vector2(0, 0)
-	q.add_child(mon)
-	var tc: Color = UI.ROSSO if v.tesoro < 30 else UI.INCHIOSTRO
-	UI.metti(q, UI.titolo(str(v.tesoro), int(h * .42), tc), Rect2(c.position.x + h * .66, c.position.y, c.size.x * .3, h * .62))
-	# disordini: tracciato 0-9
-	var tx := c.position.x + h * .66 + c.size.x * .26
-	var tw := c.end.x - tx
-	UI.metti(q, UI.testo("DISORDINI", int(clampf(h * .13, 11, 15)), UI.GRIGIO, UI.font_titoli), Rect2(tx, c.position.y, tw, h * .2))
-	var bw := tw / 10.0
-	for i in 10:
-		var att: bool = mini(int(v.disordini), 9) == i
-		var col := Color(.98, .95, .86)
-		if i >= 6:
-			col = Color(.95, .8, .72)
-		var b := UI.pannello(q, Rect2(tx + i * bw, c.position.y + h * .22, bw - 2, h * .36), UI.riquadro(UI.ROSSO if att else col, Color(.5, .32, .15), 1, 3, 0))
-		var l := UI.testo(str(i) if not (att and int(v.disordini) > 9) else str(v.disordini), int(h * .2), UI.PERG if att else UI.GRIGIO, UI.font_titoli)
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		UI.metti(b, l, Rect2(0, 0, bw - 2, h * .36))
-	# forze di Roma
-	var y := c.position.y + h * .66
-	var ih := h * .32
-	var x := c.position.x
-	for e in [["legione.webp", "%d legioni" % v.leg_roma + (" (%d vet.)" % v.vet_roma if int(v.vet_roma) > 0 else "")], ["flotta.webp", "%d flotte" % v.flo_roma]]:
-		var im := UI.quadro(UI.img(e[0]), Vector2(ih, ih))
-		im.position = Vector2(x, y)
-		q.add_child(im)
-		UI.metti(q, UI.testo(e[1], int(ih * .55), UI.INCHIOSTRO, UI.font_grasso), Rect2(x + ih + 4, y, c.size.x * .5 - ih - 8, ih))
-		x += c.size.x * .5
-
-func _foro(q: Control, r: Rect2) -> void:
-	var voci := []
-	for s in v.foro_sen:
-		voci.append({"cid": s.carta, "info": "[b]%s[/b] è nel Foro, senza fazione.\nInfluenza %d · Oratoria %d · Lealtà %d · Talenti %d\nSi può convincere con una persuasione." % [s.n, s.inf, s.ora, s.lea, s.tes]})
-	for c in v.foro_conc:
-		voci.append({"cid": c, "info": "Concessione nel Foro: il Senato può assegnarla a un senatore."})
-	var info := ""
-	if int(v.siccita) > 0: info = "Siccità %d" % v.siccita
-	_fila(q, _sezione(q, r, "Il Foro", info), voci, "Nessun senatore o concessione nel Foro")
-
-func _curia(q: Control, r: Rect2) -> void:
-	var voci := []
-	for c in v.capi_curia:
-		voci.append({"cid": c, "info": "Capo nemico nella Curia: aspetta una sua guerra. A fine Foro muore con 5 o 6."})
-	for c in v.curia:
-		voci.append({"cid": c, "info": "Nella Curia: torna nel Foro con 5 o 6 alla fine della fase del Foro."})
-	_fila(q, _sezione(q, r, "Curia"), voci, "La Curia è vuota")
-
-func _leggi(q: Control, r: Rect2) -> void:
-	var chips := []
-	if int(v.carenza) > 0: chips.append("Arruolare costa %d" % v.costo)
-	if v.noreclute: chips.append("Niente reclutamento")
-	if int(v.presagi) > 0: chips.append("Cattivi presagi")
-	if not v.agrarie.is_empty(): chips.append("Leggi agrarie " + ", ".join(v.agrarie.map(func(a): return ["I", "II", "III"][int(a) - 1])))
-	if v.era_finita: chips.append("FINE DELL'ERA")
-	var voci := []
-	for c in v.get("leggi_c", []):
-		voci.append({"cid": c, "info": ""})
-	_fila(q, _sezione(q, r, "Leggi in vigore", " · ".join(chips)), voci, "Nessuna legge speciale in vigore")
-
-class Linee extends Control:
-	var L := []
-	func _draw() -> void:
-		for l in L:
-			draw_line(l[0], l[1], Color(.45, .08, .05, .85), 3)
-			draw_circle(l[0], 6, Color(.6, .1, .06))
-			draw_circle(l[0], 3, Color(1, .85, .4))
+		if cap > 0:
+			var col: Color = UI.colore(int(v.f[int(e.col)].col)) if int(e.get("col", -1)) >= 0 else Color(.45, .4, .35)
+			var b := UI.pannello(q, Rect2(x, y + ch + 1, cw, cap - 2), UI.riquadro(col.darkened(.2), Color(0, 0, 0, 0), 0, 3, 0))
+			var l := UI.testo(str(e.get("sotto", "")), 14, Color(1, .95, .85), UI.font_grasso)
+			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			UI.metti(b, l, Rect2(2, 0, cw - 4, cap - 2))
 
 func _mappa(q: Control, r: Rect2) -> void:
 	var cornice := UI.pannello(q, r.grow(3), UI.riquadro(Color(.25, .15, .07), Color(.75, .55, .22), 3, 4, 0))
@@ -330,44 +529,6 @@ func _mappa(q: Control, r: Rect2) -> void:
 		im.position = Vector2(e[2] + 2, ih * .07)
 		fr.add_child(im)
 		UI.metti(fr, UI.testo(str(e[1]), int(ih * .6), UI.ORO2, UI.font_titoli), Rect2(e[2] + ih * .95, 0, ih * .7, ih * 1.05))
-	# guerre: negli spazi della griglia della mappa (4 x 3), le attive per prime
-	var ordine := {"attiva": 0, "nonpers": 1, "imminente": 2, "inattiva": 3}
-	var G: Array = v.guerre.duplicate()
-	G.sort_custom(func(a, b): return ordine[a.stato] < ordine[b.stato])
-	if G.is_empty():
-		var l := UI.titolo("Roma è in pace", int(clampf(w * .03, 18, 30)), Color(1, .9, .6))
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		l.add_theme_color_override("font_outline_color", Color(.15, .07, .02))
-		l.add_theme_constant_override("outline_size", 8)
-		UI.metti(q, l, Rect2(r.position.x, r.position.y + h * .86, w, 40))
-	var colori := {"attiva": UI.ROSSO2, "nonpers": Color(.85, .35, .1), "imminente": Color(.7, .55, .15), "inattiva": Color(.4, .35, .3)}
-	var nomi := {"attiva": "ATTIVA", "nonpers": "NON COMBATTUTA", "imminente": "IMMINENTE", "inattiva": "INATTIVA"}
-	var sw := w / 4.0
-	var sh := h / 3.0
-	for n in mini(G.size(), 12):
-		var g: Dictionary = G[n]
-		var cella := Rect2(r.position + Vector2((n % 4) * sw, (n / 4) * sh), Vector2(sw, sh)).grow(-3)
-		var cw := minf(cella.size.x, cella.size.y * 700.0 / 501.0)
-		var ch := cw * 501.0 / 700.0
-		var rr := Rect2(cella.position + (cella.size - Vector2(cw, ch)) / 2, Vector2(cw, ch))
-		var c := UI.Carta.new(g.c)
-		c.acceso = g.stato in ["attiva", "nonpers"]
-		c.scura = g.stato == "inattiva"
-		c.tocca.connect(func(): lente.emit(g.c, _descr_guerra(g)))
-		UI.metti(q, c, rr)
-		var fs := int(clampf(ch / 10.0, 11, 17))
-		var bh2 := fs + 8.0
-		var forza := "%s · %d" % [nomi[g.stato], g.terra] + (" · mare %d" % g.mare if int(g.mare) > 0 else "")
-		var fb := UI.pannello(q, Rect2(rr.position.x, rr.end.y - bh2, rr.size.x, bh2), UI.riquadro(Color(colori[g.stato].darkened(.35), .92), Color(0, 0, 0, 0), 0, 0, 0))
-		var fl := UI.testo(forza, fs, Color(1, .92, .65), UI.font_titoli)
-		fl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		UI.metti(fb, fl, Rect2(2, 0, rr.size.x - 4, bh2))
-		if not g.cmd.is_empty():
-			var cb := UI.pannello(q, Rect2(rr.position.x, rr.end.y - 2 * bh2, rr.size.x, bh2), UI.riquadro(Color(.1, .12, .2, .88), Color(0, 0, 0, 0), 0, 0, 0))
-			var cl := UI.testo("%s · %d leg. %d fl." % [", ".join(g.cmd), g.leg, g.flo], fs - 1, Color(1, .92, .65), UI.font_grasso)
-			cl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			UI.metti(cb, cl, Rect2(2, 0, rr.size.x - 4, bh2))
-
 func _descr_guerra(g: Dictionary) -> String:
 	var L := ["[b]%s[/b] · %s" % [g.n, {"attiva": "attiva", "nonpers": "attiva, non combattuta (+1 disordini a turno)", "imminente": "imminente: si attiva il prossimo turno", "inattiva": "inattiva"}[g.stato]]]
 	L.append("Forza di terra [b]%d[/b]%s" % [g.terra, (" (×%d per le guerre abbinate)" % g.molt) if int(g.molt) > 1 else ""])
@@ -395,11 +556,11 @@ func _scelta_f() -> int:
 		if v.f[i].pensa:
 			return i
 	return 0
-func _tribuna(r: Rect2) -> void:
+func _q_senato(r: Rect2) -> void:
 	var nf: int = v.f.size()
 	var f := _scelta_f()
 	var th := 54.0
-	var tgw := 230.0
+	var tgw := 330.0
 	var tw := (r.size.x - tgw - 8) / nf
 	for i in nf:
 		var g: Dictionary = v.f[i]
@@ -426,16 +587,19 @@ func _tribuna(r: Rect2) -> void:
 			UI.pannello(b, Rect2(tw - 16, 6, 8, 8), UI.riquadro(UI.ORO2, UI.INCHIOSTRO, 1, 4, 0))
 	# carte / tabella
 	var bx := r.end.x - tgw
-	for m in [["carte", "Carte"], ["tabella", "Tabella"]]:
+	for m in [["carte", "Carte"], ["tabella", "Tabella"], ["tutte", "Tutte"]]:
 		var mm: String = m[0]
 		var bt := UI.bottone_chiaro(m[1], func():
 			modo_sen = mm
 			ridisegna(), 17, modo_sen == mm)
 		bt.focus_mode = FOCUS_NONE
-		UI.metti(self, bt, Rect2(bx, r.position.y + 2, tgw / 2 - 4, th - 6))
-		bx += tgw / 2
+		UI.metti(self, bt, Rect2(bx, r.position.y + 2, tgw / 3 - 4, th - 6))
+		bx += tgw / 3
 	var g: Dictionary = v.f[f]
 	var col := UI.colore(int(g.col))
+	if modo_sen == "tutte":
+		_tutte(Rect2(r.position.x, r.position.y + th, r.size.x, r.size.y - th))
+		return
 	var q := UI.pannello(self, Rect2(r.position.x, r.position.y + th, r.size.x, r.size.y - th), UI.foglio(6, 0, Color(.97, .93, .83), col, 4))
 	var w := r.size.x
 	var h := r.size.y - th
@@ -461,16 +625,35 @@ func _tribuna(r: Rect2) -> void:
 	else:
 		_tabella_senatori(q, area, f)
 
-func _carte_senatori(q: Control, r: Rect2, f: int) -> void:
+## tutte le fazioni insieme, una riga per fazione
+func _tutte(r: Rect2) -> void:
+	var q := UI.pannello(self, r, UI.foglio(6, 0, Color(.97, .93, .83), Color(.55, .38, .16), 4))
+	var nf: int = v.f.size()
+	var rh := (r.size.y - 12) / nf
+	var maxn := 1
+	for f in nf:
+		maxn = maxi(maxn, _senatori(f).size())
+	var hmax := minf(rh - 6, ((r.size.x - 176) - (maxn - 1) * 10) / maxn * 501.0 / 700.0)
+	for f in nf:
+		var g: Dictionary = v.f[f]
+		var col := UI.colore(int(g.col))
+		var y := 6 + f * rh
+		var lab := UI.pannello(q, Rect2(6, y + 2, 150, rh - 6), UI.riquadro(col, Color(.85, .65, .25), 1, 6, 0))
+		var tc: Color = UI.INCHIOSTRO if int(g.col) in [3, 5] else Color(1, .95, .85)
+		UI.metti(lab, UI.paragrafo(g.nome, 138, 18, tc, UI.font_titoli), Rect2(6, 6, 138, 48))
+		UI.metti(lab, UI.paragrafo("%d voti\n%d INF%s" % [g.voti, g.inf, "\nIA" if g.ia else ("\ntu" if f == io else "")], 138, 15, tc), Rect2(6, 54, 138, rh - 60))
+		_carte_senatori(q, Rect2(164, y + 2, r.size.x - 176, rh - 6), f, true, hmax)
+
+func _carte_senatori(q: Control, r: Rect2, f: int, una_riga := false, hmax := 0.0) -> void:
 	var L := _senatori(f)
 	if L.is_empty():
 		UI.metti(q, UI.testo("Nessun senatore", 18, UI.GRIGIO, UI.font_corsivo), Rect2(r.position, Vector2(r.size.x, 30)))
 		return
 	var n := L.size()
-	var cap := 20.0
+	var cap := 20.0 if not una_riga else 0.0
 	var best := 0.0
 	var righe := 1
-	for rr in [1, 2, 3]:
+	for rr in ([1] if una_riga else [1, 2, 3]):
 		var per: int = ceili(float(n) / rr)
 		var c_h: float = (r.size.y - rr * cap - (rr - 1) * 6) / rr
 		var c_w: float = (r.size.x - (per - 1) * 10) / per
@@ -478,10 +661,10 @@ func _carte_senatori(q: Control, r: Rect2, f: int) -> void:
 		if hh > best:
 			best = hh
 			righe = rr
-	var ch := best
+	var ch := best if hmax <= 0 else minf(best, hmax)
 	var cw := ch * 700.0 / 501.0
 	var per_r: int = ceili(float(n) / righe)
-	var x0 := r.position.x + maxf(0, (r.size.x - per_r * (cw + 10) + 10) / 2)
+	var x0 := r.position.x + (maxf(0, (r.size.x - per_r * (cw + 10) + 10) / 2) if not una_riga else 0.0)
 	var capo: String = v.f[f].capo
 	for i in n:
 		var s: Dictionary = L[i]
@@ -494,6 +677,8 @@ func _carte_senatori(q: Control, r: Rect2, f: int) -> void:
 		var t := ""
 		if not s.conc.is_empty():
 			t = ", ".join(s.conc.map(func(cc): return Motore.C[cc].n))
+		if cap <= 0:
+			continue
 		var cl := UI.testo(t, int(clampf(cap * .72, 12, 16)), UI.VERDE, UI.font_grasso)
 		cl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		UI.metti(q, cl, Rect2(x, y + ch, cw, cap))
@@ -677,7 +862,7 @@ func _sen_di(op: Dictionary) -> Dictionary:
 	var k := str(op.get("sen", ""))
 	if k == "":
 		return {}
-	for s in v.sen:
+	for s in v.sen + v.get("foro_sen", []):
 		if s.k == k:
 			return s
 	return {}

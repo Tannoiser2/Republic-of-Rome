@@ -39,7 +39,18 @@ static func fai(m: Motore) -> Dictionary:
 			luogo = "sacerdote"
 		v.sen.append({"k": k, "n": s.n, "carta": s.carta, "fam": s.fam, "f": s.f, "dove": s.dove, "luogo": luogo, "uff": s.uff, "mil": s.mil, "ora": s.ora, "lea": s.lea, "inf": s.inf, "pop": s.pop,
 			"cav": s.cav, "tes": s.tes, "exc": s.exc, "corr": s.corr or not s.corrotte.is_empty(), "conc": s.conc, "leg": m.n_leg("g:" + k), "flo": m.n_flo("g:" + k), "voti": m.voti(k)})
-	v.foro_sen = S.foro_sen.map(func(k): return {"k": k, "n": S.sen[k].n, "carta": S.sen[k].carta, "inf": S.sen[k].inf, "ora": S.sen[k].ora, "lea": S.sen[k].lea, "tes": S.sen[k].tes})
+	v.foro_sen = S.foro_sen.map(func(k): return {"k": k, "n": S.sen[k].n, "carta": S.sen[k].carta, "f": -1, "dove": "roma", "luogo": "", "uff": "", "mil": S.sen[k].mil, "inf": S.sen[k].inf, "ora": S.sen[k].ora, "lea": S.sen[k].lea, "pop": S.sen[k].pop, "cav": S.sen[k].cav, "tes": S.sen[k].tes, "voti": 0, "exc": false, "corr": false, "conc": [], "leg": 0, "flo": 0})
+	v.curia_sen = S.curia_sen.map(func(k): return S.sen[k].carta)
+	v.curia_conc = S.curia_conc.duplicate()
+	v.scarti = S.scarti.size()
+	v.eventi_c = []
+	for e in S.eventi:
+		if int(S.eventi[e]) <= 0:
+			continue
+		for cid in Motore.C:
+			if Motore.C[cid].t == "evento" and Motore.C[cid].k == e:
+				v.eventi_c.append(cid + ("b" if int(S.eventi[e]) >= 2 else ""))
+				break
 	v.foro_conc = S.foro_conc
 	v.curia = S.curia_sen.map(func(k): return S.sen[k].carta) + S.curia_conc
 	v.capi_curia = S.capi_curia

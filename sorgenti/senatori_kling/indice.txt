@@ -1,0 +1,37 @@
+Senatori di Republic of Rome - immagini Kling AI (figura intera, toga con bordo viola, 1664x2496 PNG, fondo grigio)
+
+file	senatore	altre carte con lo stesso volto
+er07.png	Acilius (er07)	
+er09.png	Aelius (er09)	
+er10.png	L. Emilio Paolo Macedonico (er10)	
+er15.png	Aurelius (er15)	
+er17.png	Calpurnius (er17)	
+er18.png	M. Porcio Catone il Vecchio (er18)	mr28 Porcius
+er19.png	Claudius (er19)	
+er20.png	P. Cornelio Scipione Africano (er20)	
+er21.png	Cornelius (er21)	mr13 L. Cornelio Silla
+er23.png	Fabius (er23)	er22 Q. Fabio Massimo il Temporeggiatore
+er24.png	Flaminius (er24)	
+er25.png	Fulvius (er25)	mr14 M. Fulvio Flacco
+er26.png	Furius (er26)	
+er32.png	Junius (er32)	
+er34.png	Manlius (er34)	
+er36.png	Papirius (er36)	mr34 Servilius
+er38.png	Plautius (er38)	
+er39.png	T. Quinzio Flaminino (er39)	er40 Quinctius
+er45.png	Sulpicius (er45)	
+er53.png	Terentius (er53)	
+er63.png	Valerius (er63)	
+lr12.png	M. Porcio Catone il Giovane (lr12)	mr31 Sempronius
+lr22.png	C. Giulio Cesare (lr22)	er31 Julius
+lr23.png	M. Licinio Crasso (lr23)	
+lr24.png	L. Licinio Lucullo (lr24)	lr25 Licinius
+lr30.png	Octavius (lr30)	
+lr34.png	Cn. Pompeo Magno (lr34)	lr35 Pompeius
+lr46.png	M. Tullio Cicerone (lr46)	lr47 Tullius
+mr08.png	C. Mario (mr08)	lr27 Marius, er11 Aemilius
+mr09.png	C. Sempronio Gracco (mr09)	mr36 T. Sempronio Gracco
+mr11.png	Cassius (mr11)	
+mr12.png	P. Cornelio Scipione Emiliano (mr12)	
+mr26.png	P. Popillio Lenate (mr26)	mr27 Popillius
+mr33.png	C. Servilio Glaucia (mr33)	

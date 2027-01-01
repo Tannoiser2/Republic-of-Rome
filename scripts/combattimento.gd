@@ -121,6 +121,7 @@ static func _scontro(m, k: String, cid: String, mare: bool, usati: Dictionary) -
 	var nomi := {"S": "SCONFITTA", "D": "DISASTRO", "T": "STALLO", "P": "PAREGGIO", "V": "VITTORIA"}
 	var testo := "%s contro la %s (%s): forza %d contro %d, dadi %d%s = %d: %s" % [m.nome(k), m.C[cid].n, "battaglia navale" if mare else "battaglia", forza, nemico, nat, (" (%+d)" % mod) if mod != 0 else "", tot, nomi[tipo]]
 	m.nota(testo, "battaglia")
+	m.regia({"k": "battaglia", "cmd": k, "guerra": cid, "mare": mare, "esito": tipo, "forza": forza, "nemico": nemico, "pl": pl})
 	S.ultima_battaglia = {"k": k, "c": cid, "mare": mare, "forza": forza, "nemico": nemico, "dadi": d, "tot": tot, "esito": tipo, "pl": pl, "pf": pf, "n": S.log.size()}
 	if tipo == "S":
 		_perdi(m, loc, pl, pf, true)

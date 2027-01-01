@@ -67,6 +67,7 @@ static func _offerte_ia(m, p: Dictionary, prop: int) -> void:
 			ok = val >= serve * IA.diffidenza(m, f, prop)
 		else:
 			ok = await m.si_no(f, "offerta", "Offerta dei %s" % m.nome_f(prop), "I %s ti offrono %s se voti a favore di: %s. Accordo %s." % [m.nome_f(prop), descrivi(m, cosa, prezzo, f), p.t, "pubblico: il gioco lo fa rispettare" if pub else "privato: potrebbero non mantenere"], {"proposta": p, "da": prop, "talenti": prezzo if cosa == "talenti" else 0, "cosa": cosa})
+		m.regia({"k": "accordo", "da": prop, "a": f, "ok": ok, "segreto": not pub})
 		m.nota("I %s offrono ai %s %s per il loro sì%s: %s" % [m.nome_f(prop), m.nome_f(f), descrivi(m, cosa, prezzo, f), "" if pub else " (in privato)", "accettano" if ok else "rifiutano"], "accordo")
 		if ok:
 			S.accordi.append({"da": prop, "a": f, "t": prezzo if cosa == "talenti" else 0, "firma": p.get("firma", p.t), "pub": pub, "stato": "atteso", "turno": S.turno})
@@ -145,6 +146,7 @@ static func _richieste_ia(m, p: Dictionary, prop: int) -> void:
 		var ok: bool = await m.si_no(prop, "richiesta", "I %s chiedono qualcosa" % m.nome_f(f), testo + " Accordo pubblico%s." % (", pagato alle prossime rendite" if cosa == "talenti" else ": il gioco lo farà rispettare"), {"proposta": p, "da": f, "talenti": prezzo if cosa == "talenti" else 0, "cosa": cosa})
 		if ok:
 			S.accordi.append({"da": prop, "a": f, "t": prezzo if cosa == "talenti" else 0, "firma": p.get("firma", p.t), "pub": true, "stato": "atteso", "turno": S.turno})
+			m.regia({"k": "accordo", "da": prop, "a": f, "ok": true, "segreto": false})
 			m.nota("Accordo: i %s votano sì in cambio di %s" % [m.nome_f(f), descrivi(m, cosa, prezzo, f)], "accordo")
 			if cosa != "talenti":
 				nuovo_patto(m, prop, f, cosa, true)
@@ -159,6 +161,7 @@ static func dopo_voto(m, p: Dictionary, f: int, v: String) -> void:
 				a.stato = "dovuto"
 			else:
 				a.stato = "tradito"
+				m.regia({"k": "tradimento", "da": f, "a": a.da})
 				m.nota("Tradimento! I %s avevano promesso il sì ai %s" % [m.nome_f(f), m.nome_f(a.da)], "tradimento")
 				IA.ricorda(m, a.da, f, -8)
 				IA.battuta(m, f, "tradisce")

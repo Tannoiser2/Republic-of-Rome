@@ -20,6 +20,8 @@ var tesoro := {}
 var fsel := -1                  # scheda di fazione scelta (-1: segue chi gioca)
 var modo_sen := "carte"         # "carte", "tabella" o "tutte"
 var quadro := ""               # quadro scelto a mano ("" = quello della fase)
+var scene3d := true             # il Senato si guarda nella Curia in 3D
+var aula: Aula3D = null         # creata la prima volta che serve, poi resta (gruppo "persiste")
 var _fase_vista := ""
 var _nd := -1
 var _pag := 0
@@ -70,11 +72,47 @@ func mostra(vv: Dictionary, m: Dictionary) -> void:
 				numero = int(p.proposto)
 			tesoro = {}
 	var b: Dictionary = v.get("battaglia", {})
-	if not b.is_empty() and int(b.get("n", -1)) != _batt_vista:
+	if not b.is_empty() and int(b.get("n", -1)) != _batt_vista and scene3d and not tv:
+		_batt_vista = int(b.n)
+	elif not b.is_empty() and int(b.get("n", -1)) != _batt_vista:
 		_batt_vista = int(b.n)
 		_batt_fino = Time.get_ticks_msec() + 4200
 		_dadi_anim = Time.get_ticks_msec() + 900
+	if aula:
+		aula.aggiorna(v)
 	ridisegna()
+
+var _quadro_prima := "-"
+func evento_3d(e: Dictionary) -> void:
+	# le battaglie si guardano sul campo in 3D: si passa alla Curia per la durata della scena
+	if str(e.get("k", "")) == "battaglia" and scene3d and not tv and is_visible_in_tree():
+		if quadro_attivo() != "aula":
+			_quadro_prima = quadro
+			quadro = "aula"
+			ridisegna()
+	if aula:
+		aula.evento(e)
+
+func _fine_scena(k: String) -> void:
+	if k == "battaglia" and _quadro_prima != "-" and not aula.coda.any(func(x): return x.k == "battaglia"):
+		quadro = _quadro_prima
+		_quadro_prima = "-"
+		ridisegna()
+
+func _q_aula(r: Rect2) -> void:
+	if aula == null:
+		aula = Aula3D.new()
+		aula.scena_finita.connect(_fine_scena)
+		add_child(aula)
+		move_child(aula, 1)
+		aula.aggiorna(v)
+	aula.visible = true
+	aula.position = r.position
+	aula.size = r.size
+	var cornice := Panel.new()
+	cornice.add_theme_stylebox_override("panel", UI.riquadro(Color(0, 0, 0, 0), UI.ORO, 3, 4, 0))
+	cornice.mouse_filter = MOUSE_FILTER_IGNORE
+	UI.metti(self, cornice, r)
 
 func _process(_d: float) -> void:
 	if _dadi_anim > 0 and Time.get_ticks_msec() < _batt_fino + 50:
@@ -97,6 +135,9 @@ func ridisegna() -> void:
 	var sfondo := UI.quadro(UI.img("pergamena.webp"), Vector2(W, H), true)
 	sfondo.modulate = Color(.55, .42, .30)
 	add_child(sfondo)
+	if aula:
+		move_child(aula, get_child_count() - 1)
+		aula.visible = false
 	var bh := 60.0
 	_barra(Rect2(0, 0, W, bh))
 	var p: Variant = mia.get("pend")
@@ -113,6 +154,7 @@ func ridisegna() -> void:
 		"guerre": _q_guerre(c)
 		"province": _q_province(c)
 		"foro": _q_foro(c)
+		"aula": _q_aula(c)
 		_: _q_senato(c)
 	_destra(Rect2(W - rw - 8, bh + 8, rw, H - bh - 16), p)
 	if Time.get_ticks_msec() < _batt_fino:
@@ -121,7 +163,7 @@ func ridisegna() -> void:
 		_finale()
 
 # ---------------------------------------------------------------- i quadri: uno per fase
-const QUADRI := [["senato", "Senato e fazioni"], ["guerre", "Guerre"], ["province", "Mappa e province"], ["foro", "Foro e Curia"]]
+const QUADRI := [["senato", "Senato e fazioni"], ["aula", "Curia in 3D"], ["guerre", "Guerre"], ["province", "Mappa e province"], ["foro", "Foro e Curia"]]
 const QUADRO_FASE := {"mortalita": "senato", "rendite": "senato", "foro": "foro", "popolazione": "guerre", "senato": "senato", "combattimento": "guerre", "rivoluzione": "senato"}
 const Q_GUERRE := ["invia_leg", "invia_flo", "comandante", "gabinia", "rinforzi", "dittatore", "magister", "guerra", "attacca"]
 const Q_PROV := ["governatore", "guarnigione", "guarn_leg", "prov_eserciti", "rich_guarn"]
@@ -135,7 +177,10 @@ func quadro_attivo() -> String:
 			return "guerre"
 		if qq in Q_PROV:
 			return "province"
-	return QUADRO_FASE.get(str(v.fase), "senato")
+	var q: String = QUADRO_FASE.get(str(v.fase), "senato")
+	if q == "senato" and scene3d and str(v.fase) == "senato" and not tv:
+		return "aula"
+	return q
 func _linguette(r: Rect2) -> void:
 	var att := quadro_attivo()
 	var tw := minf(300.0, r.size.x / QUADRI.size())

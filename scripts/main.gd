@@ -12,7 +12,7 @@ var m: Motore
 var modo := ""                  # ia, solo, tv, online, tutorial
 var v := {}
 var mia := {}
-var scelte := {"fazioni": 4, "nome": "Gens Mea", "audio": true, "ritmo": 1.0, "neutrali": false}
+var scelte := {"fazioni": 4, "nome": "Gens Mea", "audio": true, "ritmo": 1.0, "neutrali": false, "scene3d": true}
 var posti := []
 var url_stanza := ""
 var errore := ""
@@ -490,6 +490,9 @@ func _nuovo_motore() -> Motore:
 	add_child(mm)
 	mm.ritmo = float(scelte.ritmo)
 	mm.cambiato.connect(_cambiato)
+	# la Curia in 3D mette in scena il Senato; la IA aspetta che la scena finisca
+	mm.scena.connect(func(e): tav.evento_3d(e))
+	mm.regia_occupata = func(): return tav.aula != null and tav.aula.occupata()
 	return mm
 func _avvia_tutorial() -> void:
 	modo = "tutorial"
@@ -514,6 +517,7 @@ func _entra_gioco() -> void:
 	finestra = ""
 	UI.svuota(strato)
 	tav.visible = true
+	tav.scene3d = bool(scelte.get("scene3d", true))
 	tav.tv = modo == "tv"
 	guida_on = modo == "tutorial"
 	_cambiato()
@@ -756,7 +760,8 @@ func _menu_partita() -> void:
 	var H := _dim().y
 	var stanza := modo in ["tv", "online", "solo"] and url_stanza != ""
 	var w := 1180.0 if stanza else 720.0
-	var p := UI.pannello(c, Rect2((W - w) / 2, (H - 700) / 2, w, 700), UI.foglio(12, 0, UI.PERG, UI.ORO, 4))
+	var hp := 770.0
+	var p := UI.pannello(c, Rect2((W - w) / 2, (H - hp) / 2, w, hp), UI.foglio(12, 0, UI.PERG, UI.ORO, 4))
 	p.mouse_filter = MOUSE_FILTER_STOP
 	UI.metti(p, UI.titolo("Menu", 44), Rect2(40, 20, 500, 60))
 	var B := [["Continua", _chiudi_finestra, true], ["Suoni: %s" % ("sì" if scelte.audio else "no"), func():
@@ -766,6 +771,12 @@ func _menu_partita() -> void:
 		scelte.ritmo = {1.5: 1.0, 1.0: .45, .45: 1.5}.get(float(scelte.ritmo), 1.0)
 		if m: m.ritmo = float(scelte.ritmo)
 		_salva_scelte()
+		_apri("menu"), false], ["Senato in 3D: %s" % ("sì" if scelte.get("scene3d", true) else "no"), func():
+		scelte.scene3d = not scelte.get("scene3d", true)
+		tav.scene3d = scelte.scene3d
+		tav.quadro = ""
+		_salva_scelte()
+		tav.ridisegna()
 		_apri("menu"), false], ["Guida alle decisioni: %s" % ("sì" if guida_on else "no"), func():
 		guida_on = not guida_on
 		_aggiorna()
@@ -781,8 +792,8 @@ func _menu_partita() -> void:
 		_menu(), false]]
 	var y := 100.0
 	for b in B:
-		UI.metti(p, UI.bottone(b[0], b[1], 26) if b[2] else UI.bottone_chiaro(b[0], b[1], 24), Rect2(40, y, 640, 70))
-		y += 84
+		UI.metti(p, UI.bottone(b[0], b[1], 26) if b[2] else UI.bottone_chiaro(b[0], b[1], 24), Rect2(40, y, 640, 66))
+		y += 78
 	if modo in ["ia", "solo", "tv", "online"]:
 		UI.metti(p, UI.testo("Per riprendere da un altro dispositivo:", 22, UI.GRIGIO), Rect2(40, y + 6, 420, 40))
 		UI.metti(p, UI.titolo(codice_partita, 36, UI.ROSSO), Rect2(460, y, 220, 50))

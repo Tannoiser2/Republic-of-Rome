@@ -7,6 +7,8 @@ extends Node
 
 signal cambiato
 signal risposto
+## eventi per la regia 3D (non salvati): {k: tipo, ...}
+signal scena(e: Dictionary)
 
 static var C := {}            # carte
 static var TAB_EVENTI := {}
@@ -25,6 +27,7 @@ const LEGGI_AGRARIE := {1: {"costo": 20, "pro": 2, "co": 1, "contro": 1, "dis": 
 var S := {}
 var nd := 0
 var ritmo := 0.0                # pausa delle decisioni IA (0 nelle prove)
+var regia_occupata := Callable()  # la regia 3D sta recitando una scena
 var senato_obj
 var foro_obj
 var finito := false
@@ -85,6 +88,8 @@ func nota(t: String, tipo := "") -> void:
 	if tipo != "":
 		S.ultimo = {"t": t, "tipo": tipo, "n": S.log.size()}
 	cambiato.emit()
+func regia(e: Dictionary) -> void:
+	scena.emit(e)
 func nome(k: String) -> String:
 	return S.sen[k].n if S.sen.has(k) else k
 func nome_f(f: int) -> String:
@@ -144,6 +149,11 @@ func chiedi(f: int, d: Dictionary) -> Variant:
 			g.pensa = true
 			cambiato.emit()
 			await Engine.get_main_loop().create_timer(ritmo * (0.6 + randf() * 0.8)).timeout
+			# la regia 3D finisce la scena prima che la IA vada avanti (massimo 15 secondi)
+			var att := 0.0
+			while regia_occupata.is_valid() and regia_occupata.call() and att < 15.0:
+				await Engine.get_main_loop().create_timer(0.1).timeout
+				att += 0.1
 			g.pensa = false
 		g.pend = null
 		var r: Variant = IA.rispondi(self, f, d)
@@ -690,6 +700,7 @@ func gioca() -> void:
 		S.seq += 1
 		salva_punto()
 		nota("%s del turno %d" % [NOMI_FASI[S.fase], S.turno], "fase")
+		regia({"k": "fase", "fase": S.fase})
 		match S.fase:
 			"mortalita": await fase_mortalita()
 			"rendite": await fase_rendite()
@@ -986,6 +997,7 @@ func morte(k: String, motivo: String) -> void:
 		return
 	var f: int = s.f
 	nota("Muore %s (%s)" % [s.n, motivo], "morte")
+	regia({"k": "morte", "sen": k, "motivo": motivo})
 	if S.ribelle == k:
 		await ribellione_fallita()
 	if S.cfl == k:
@@ -1294,6 +1306,7 @@ func fase_popolazione() -> void:
 	var t := dadi(3)
 	S.dado = t
 	var r: int = t[0] + t[1] + t[2] - S.disordini + pop - presagi()
+	regia({"k": "discorso", "sen": k})
 	nota("Discorso sullo stato della Repubblica di %s: %d (3d6 %d - disordini %d + popolarità %d)" % [nome(k), r, t[0] + t[1] + t[2], S.disordini, pop], "discorso")
 	S.noreclute = false
 	if r < 0:

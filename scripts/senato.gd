@@ -74,6 +74,7 @@ func vota(p: Dictionary, proponente: int, tribuno := false) -> bool:
 	S.aula.voti = {}
 	p.prop = proponente
 	m.nota("Proposta: %s" % p.t, "proposta")
+	m.regia({"k": "proposta", "pres": pres(), "prop": proponente, "t": p.t, "tipo": p.tipo, "accusato": p.get("accusato", ""), "accusatore": p.get("accusatore", ""), "cand": p.get("cand", "")})
 	await Accordi.trattativa(m, p, proponente)
 	var si := 0
 	var no := 0
@@ -116,12 +117,14 @@ func vota(p: Dictionary, proponente: int, tribuno := false) -> bool:
 			S.aula.pm_veto = true
 			S.aula.voti[f] = "veto"
 			m.nota("Il Pontefice Massimo %s pone il veto!" % m.nome(S.pontefice), "veto")
+			m.regia({"k": "veto", "f": f, "sen": S.pontefice})
 			S.aula.proposta = null
 			IA.ricorda(m, proponente, f, -2)
 			return false
 		if v == "veto":
 			_usa_tribuno(f)
 			m.nota("I %s pongono il veto con un Tribuno!" % m.nome_f(f), "veto")
+			m.regia({"k": "veto", "f": f, "sen": m.capo_f(f)})
 			if await _contro_tribuno(f, proponente, "Veto su «%s»" % p.t):
 				o = o.filter(func(x): return x.v != "veto")
 				v = await m.scegli(f, "voto", p.t, "Il veto è stato annullato: ora votate. " + stato, o, {"proposta": p, "si": si, "no": no})
@@ -158,6 +161,7 @@ func vota(p: Dictionary, proponente: int, tribuno := false) -> bool:
 			if v != "no":
 				unanimi = false
 		m.nota("%s: %s (%d voti)" % [m.nome_f(f), {"si": "sì", "no": "no", "ast": "astensione"}[v], tot])
+		m.regia({"k": "voto", "f": f, "v": v, "n": tot})
 		Accordi.dopo_voto(m, p, f, v)
 		if p.tipo == "agraria" and v == "no":
 			var pen: int = m.LEGGI_AGRARIE[int(p.liv)].contro
@@ -174,11 +178,13 @@ func vota(p: Dictionary, proponente: int, tribuno := false) -> bool:
 		if tv > 0: no += tv
 		else: si -= tv
 		p.dibattuto = true
+		m.regia({"k": "dibattito", "avvocato": p.avvocato, "accusatore": p.accusatore, "accusato": p.accusato, "r": tv})
 		m.nota("Dibattimento: %s difende contro %s (%d) = %+d voti per l'accusato" % [m.nome(p.avvocato), m.nome(p.accusatore), r, tv], "processo")
 	var ok := si > no
 	if p.tipo == "pontefice_revoca":
 		ok = si * 3 >= (si + no) * 2 and si > 0
 	m.nota("%s: %d sì, %d no" % ["Approvata" if ok else "Respinta", si, no], "esito")
+	m.regia({"k": "esito", "ok": ok, "si": si, "no": no, "tipo": p.tipo})
 	S.aula.proposta = null
 	if not ok:
 		fatte[p.get("firma", p.t)] = true
@@ -1136,6 +1142,7 @@ func _assassinio(f: int, ass: String, tgt: String) -> void:
 		m.nota("%s ha una guardia del corpo palese (-2)" % m.nome(tgt))
 	var r: int = m.d6() + mod - guardie + (1 if pal > 0 else 0) - pal - m.presagi()
 	m.nota("%s (%s) tenta di assassinare %s: risultato %d" % [m.nome(ass), m.nome_f(f), m.nome(tgt), r], "assassinio")
+	m.regia({"k": "assassinio", "ass": ass, "vittima": tgt, "riuscito": r >= 5, "preso": r <= 2})
 	IA.ricorda(m, g, f, -6)
 	var preso := r <= 2
 	if r >= 5:

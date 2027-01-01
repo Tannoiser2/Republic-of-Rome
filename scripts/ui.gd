@@ -128,6 +128,8 @@ static func quadro(t: Texture2D, d: Vector2, copri := false) -> TextureRect:
 	return r
 static func svuota(n: Node) -> void:
 	for c in n.get_children():
+		if c.is_in_group("persiste"):
+			continue
 		n.remove_child(c)
 		c.queue_free()
 static func metti(p: Node, n: Control, r: Rect2) -> Control:

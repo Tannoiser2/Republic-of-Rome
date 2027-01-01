@@ -23,6 +23,9 @@ func _init() -> void:
 	aula.c_centro = Vector3(0, 1.4, -11); aula.c_yaw = 0.0; aula.c_pitch = .1; aula.c_dist = 6.0; aula._applica_cam()
 	await _attesa(5)
 	await _foto("podio")
+	if OS.get_cmdline_user_args().has("statico"):
+		quit()
+		return
 	var sc := [
 
 		[{"k": "proposta", "pres": "s3", "prop": 1, "t": "Consoli: Senatore 5 e Senatore 9", "tipo": "consoli", "cand": ["s5", "s9"]}, 7.0, "proposta"],

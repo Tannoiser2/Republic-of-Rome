@@ -52,7 +52,10 @@ var _sott_testo: Label
 var _sott_fino := 0.0
 var _conteggio: VBoxContainer
 var _voti := {}
-var _etichette := []        # [Senatore3D, Label]
+var _nomi := {}             # k -> Label col nome sopra la testa
+var _evidenza := {}         # k -> true: protagonisti della scena, nome grande e sempre visibile
+var nomi_on := true
+var _bott_nomi: Button
 var _bott_regia: Button
 
 # tocco
@@ -363,6 +366,7 @@ func aggiorna(vv: Dictionary) -> void:
 	# chi non c'è più esce di scena (i morti restano a terra fino alla prossima fase)
 	for k in senatori.keys():
 		if not in_roma.has(k) and not morti.has(k):
+			_togli_nome(k)
 			senatori[k].queue_free()
 			senatori.erase(k)
 			posto_di.erase(k)
@@ -381,6 +385,7 @@ func aggiorna(vv: Dictionary) -> void:
 			mondo.add_child(st)
 			st.prepara(k, str(s.carta), f, str(s.n), UI.colore(f))
 			senatori[k] = st
+			_nome_per(st)
 			posto_di[k] = voluto if voluto != null else [f, _libero(f)]
 			var p := _posto(k)
 			st.position = p[0]
@@ -398,6 +403,7 @@ func aggiorna(vv: Dictionary) -> void:
 		if st.f != f:
 			st.f = f
 			st.colora(UI.colore(f))
+			_stile_nome(k, _evidenza.has(k))
 		if cambia:
 			posto_di.erase(k)
 			posto_di[k] = voluto if voluto != null else [f, _libero(f)]
@@ -437,6 +443,7 @@ func evento(e: Dictionary) -> void:
 
 func _pulisci_morti() -> void:
 	for k in morti.keys():
+		_togli_nome(k)
 		if senatori.has(k):
 			senatori[k].queue_free()
 			senatori.erase(k)
@@ -459,14 +466,25 @@ func _process(dt: float) -> void:
 		_sott_fino = 0
 		var tw := create_tween()
 		tw.tween_property(_sottotitolo, "modulate:a", 0.0, .5)
-	for et in _etichette:
-		var st: Senatore3D = et[0]
-		var lab: Label = et[1]
-		if not is_instance_valid(st):
+	for k in _nomi:
+		var lab: Label = _nomi[k]
+		var st := _sen(k)
+		if st == null:
 			lab.visible = false
 			continue
-		var p := st.global_position + Vector3(0, 1.92 if not st.seduto else 1.45, 0)
-		lab.visible = not cam.is_position_behind(p)
+		var p := st.global_position + Vector3(0, 1.86 if not st.seduto else 1.08, 0)
+		if st.stato in ["muore", "morto"]:
+			p = st.global_position + Vector3(0, .6, 0)
+		var ev := _evidenza.has(k)
+		var dist := cam.global_position.distance_to(p)
+		var a := 1.0 if ev else clampf((19.0 - dist) / 7.0, 0.0, 1.0)
+		if not nomi_on and not ev:
+			a = 0.0
+		if a < .02 or cam.is_position_behind(p):
+			lab.visible = false
+			continue
+		lab.visible = true
+		lab.modulate.a = a
 		var sp := cam.unproject_position(p) * (size / Vector2(vp.size))
 		lab.position = sp - Vector2(lab.size.x / 2, lab.size.y)
 
@@ -861,9 +879,9 @@ func _rimetti_tutti() -> void:
 			_torna(st)
 	_in_scena.clear()
 	_tutti_guardano(null)
-	for et in _etichette:
-		et[1].queue_free()
-	_etichette.clear()
+	for k in _evidenza:
+		_stile_nome(k, false)
+	_evidenza.clear()
 
 ## percorso che scende dai gradini e sale al podio senza passare attraverso le panche
 func _percorso(da: Vector3, a: Vector3) -> Array:
@@ -1037,6 +1055,9 @@ func _interfaccia() -> void:
 	_bott_regia = UI.bottone_chiaro("Regia: automatica", func(): _cambia_regia(), 20, true)
 	_bott_regia.custom_minimum_size = Vector2(230, 44)
 	barra.add_child(_bott_regia)
+	_bott_nomi = UI.bottone_chiaro("Nomi: sì", _cambia_nomi, 20)
+	_bott_nomi.custom_minimum_size = Vector2(140, 44)
+	barra.add_child(_bott_nomi)
 	var ins := UI.bottone_chiaro("Vista d'insieme", vista_insieme, 20)
 	ins.custom_minimum_size = Vector2(190, 44)
 	barra.add_child(ins)
@@ -1065,17 +1086,45 @@ func _sott(t: String, durata: float) -> void:
 	_disponi()
 
 func _etichetta(st: Senatore3D) -> void:
-	for et in _etichette:
-		if et[0] == st:
-			return
-	var l := UI.testo(st.nome, 20, Color(1, .95, .85), UI.font_titoli)
+	if st == null or _evidenza.has(st.k):
+		return
+	_evidenza[st.k] = true
+	_stile_nome(st.k, true)
+
+func _nome_per(st: Senatore3D) -> void:
+	if _nomi.has(st.k):
+		return
+	var l := UI.testo(st.nome, 17, Color(1, .95, .85), UI.font_titoli)
 	l.clip_text = false
 	l.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
-	l.add_theme_color_override("font_outline_color", Color(.1, .05, .02, .9))
+	l.add_theme_color_override("font_outline_color", Color(.08, .04, .02, .92))
 	l.add_theme_constant_override("outline_size", 6)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.visible = false
 	sopra.add_child(l)
-	_etichette.append([st, l])
+	sopra.move_child(l, 0)
+	_nomi[st.k] = l
+	_stile_nome(st.k, _evidenza.has(st.k))
+
+func _stile_nome(k: String, grande: bool) -> void:
+	var l: Label = _nomi.get(k)
+	var st := _sen(k)
+	if l == null or st == null:
+		return
+	l.add_theme_font_size_override("font_size", 23 if grande else 16)
+	var c := UI.colore(st.f).lightened(.55) if st.f >= 0 else Color(1, .95, .85)
+	l.add_theme_color_override("font_color", UI.ORO2 if grande else c)
+	l.reset_size()
+
+func _togli_nome(k: String) -> void:
+	if _nomi.has(k):
+		_nomi[k].queue_free()
+		_nomi.erase(k)
+	_evidenza.erase(k)
+
+func _cambia_nomi() -> void:
+	nomi_on = not nomi_on
+	_bott_nomi.text = "Nomi: sì" if nomi_on else "Nomi: no"
 
 func _mostra_conteggio(si: bool) -> void:
 	_conteggio.visible = si

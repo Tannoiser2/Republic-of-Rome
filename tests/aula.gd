@@ -23,6 +23,14 @@ func _init() -> void:
 	aula.c_centro = Vector3(0, 1.4, -11); aula.c_yaw = 0.0; aula.c_pitch = .1; aula.c_dist = 6.0; aula._applica_cam()
 	await _attesa(5)
 	await _foto("podio")
+	var s19 = aula.senatori["s19"]
+	aula.c_centro = s19.global_position + Vector3(0, 0.9, 0); aula.c_yaw = s19.rotation.y; aula.c_pitch = .1; aula.c_dist = 2.6; aula._applica_cam()
+	await _attesa(3)
+	await _foto("primo_piano")
+	s19.alzati("arringa")
+	await _secondi(2.5)
+	aula.c_centro = s19.global_position + Vector3(0, 1.2, 0); aula._applica_cam()
+	await _foto("primo_piano2")
 	if OS.get_cmdline_user_args().has("statico"):
 		quit()
 		return
